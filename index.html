@@ -141,7 +141,7 @@ details.set{margin-top:16px}details.set summary{cursor:pointer;font-weight:700;m
     <div>
       <h1>ExecuTree</h1>
       <p class="sub">Clear quests. Grow your tree. Level up.</p>
-      <div class="lvl" aria-live="polite"><button class="holebtn" data-a="holes" id="holebtn">Attentional Black Holes</button><button class="holebtn printbtn" data-a="print" id="printbtn">Print tree</button><button class="holebtn musicbtn" data-a="music" id="musicbtn" aria-label="Background music">♪ Music</button><button class="holebtn badgebtn" data-a="badges" id="badgebtn">Badges</button><span id="lv">LV. 1</span><span class="xp" aria-hidden="true"><i id="xp" style="width:0"></i></span><small id="xpt"></small></div>
+      <div class="lvl" aria-live="polite"><button class="holebtn" data-a="holes" id="holebtn">Attentional Black Holes</button><button class="holebtn printbtn" data-a="print" id="printbtn">Print tree</button><button class="holebtn musicbtn" data-a="music" id="musicbtn" aria-label="Background music">♪ Music</button><button class="holebtn badgebtn" data-a="badges" id="badgebtn">Badges</button><button class="holebtn" data-a="family" id="familybtn" style="border-color:#7c5cd6;color:#ddd6fe;background:#160f33;box-shadow:0 0 12px #a78bfa33">Family</button><span id="lv">LV. 1</span><span class="xp" aria-hidden="true"><i id="xp" style="width:0"></i></span><small id="xpt"></small></div>
     </div>
     <div>
       <div class="next hud" id="next"></div>
@@ -242,7 +242,7 @@ function renderHeader(){
   const total=S.tasks.length,done=S.tasks.filter(t=>t.done).length;
   $('#pbar').style.width=total?(done/total*100)+'%':'0';
   $('#ptext').textContent=total?done+' of '+total+' quests cleared':'No quests yet';
-  const bb=$('#badgebtn');if(bb)bb.textContent='Badges'+((S.badges||[]).length?' · '+S.badges.length:'');const hb=$('#holebtn');if(hb){hb.textContent='Attentional Black Holes'+((S.holes||[]).length?' · '+S.holes.length:'');hb.hidden=mode==='parent'}const lv=Math.floor(done/3)+1,into=done%3;$('#lv').textContent='LV. '+lv;$('#xp').style.width=(into/3*100)+'%';$('#xpt').textContent=(3-into)+' more to level up';
+  const bb=$('#badgebtn');if(bb)bb.textContent='Badges'+((S.badges||[]).length?' · '+S.badges.length:'');const fb2=$('#familybtn');if(fb2){fb2.hidden=mode==='parent';fb2.textContent=S.share?'Family · on':'Family'}const hb=$('#holebtn');if(hb){hb.textContent='Attentional Black Holes'+((S.holes||[]).length?' · '+S.holes.length:'');hb.hidden=mode==='parent'}const lv=Math.floor(done/3)+1,into=done%3;$('#lv').textContent='LV. '+lv;$('#xp').style.width=(into/3*100)+'%';$('#xpt').textContent=(3-into)+' more to level up';
   const n=nextUp(),el=$('#next');
   if(n){const th=theme(n.themeId),d=dueInfo(n.due);
     el.style.setProperty('--c',th.color);
@@ -694,6 +694,14 @@ function roDetails(a){
   (a.rewardMode==='big'&&a.reward?'<p>Their big reward: <b>'+esc(a.reward)+'</b></p>':'')+
   '<div class="row"><button data-a="close">Back to rewards</button></div>';
 }
+function familyPanel(){
+  const inClaude=!!(window.claude&&claude.use);
+  return '<button class="x" data-a="close" aria-label="Close">×</button><span class="chip" style="--c:#a78bfa">Family</span><h2>Family sharing</h2>'+
+  '<p class="tip">Share your tree with a parent or helper. They can watch your progress live and set rewards for finishing assignments.</p>'+
+  (inClaude?famSettings().replace('<div class="famset">','<div class="famset" style="border-top:0;margin-top:0;padding-top:0">'):
+  '<p class="lock">Family sharing isn\'t available in this copy of ExecuTree yet. It needs the full version with accounts. Until then, your tree is saved on this device only.</p>')+
+  (FAM.length?'<h3 style="font-size:18px;margin-top:16px">Family rewards</h3>'+famList(false):'');
+}
 function famSettings(){
   if(!(window.claude&&claude.use))return '';
   if(S.share)return '<div class="famset"><b>Family sharing is on</b><p class="tip">A parent or helper with this link can see your tree and set rewards. Only share it with people you trust.</p><input id="flink" readonly value="'+esc(APP_URL+'#family-'+S.share.code)+'" aria-label="Family link"><div class="row"><button type="button" data-a="copylink">Copy link</button><button type="button" class="danger" data-a="unshare">Stop sharing</button></div></div>';
@@ -704,6 +712,7 @@ let lastSel='';
 function renderPanel(){
   const p=$('#panel'),key=sel?sel.kind+sel.id:'';if(key!==lastSel){rewEdit=-1;rewPick='';pulledOpen=false;pulledHole=null;if(!(sel&&sel.kind==='holes'))holeEdit=null;lastSel=key}
   if(sel&&sel.kind==='badges'){p.innerHTML=badgesPanel();return}
+  if(sel&&sel.kind==='family'&&mode==='student'){p.innerHTML=familyPanel();return}
   if(mode==='parent'&&sel&&sel.kind==='music'){p.innerHTML=musicPanel();return}
   if(mode==='parent'){p.innerHTML=sel&&sel.kind==='task'&&task(sel.id)?roDetails(task(sel.id)):parentPanel();return}
   if(sel&&sel.kind==='music'){p.innerHTML=musicPanel();return}
@@ -787,12 +796,13 @@ function act(a){
   const t=sel&&sel.kind==='task'?task(sel.id):null,th=sel&&sel.kind==='theme'?theme(sel.id):null,ck=sel&&sel.kind==='class'?klass(sel.id):null;
   if(a==='close'||a==='cancel'){sel=null;editing=null;render();return}
   if(a==='print'){printTree();return}
+  if(a==='family'){sel=sel&&sel.kind==='family'?null:{kind:'family'};editing=null;render();if(sel&&innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});return}
   if(a==='badges'){sel=sel&&sel.kind==='badges'?null:{kind:'badges'};editing=null;render();if(sel&&innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});return}
   if(a==='music'){sel=sel&&sel.kind==='music'?null:{kind:'music'};editing=null;render();if(sel&&innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});return}
   if(a==='mstop'){musicStop();return}
   if(a==='exitparent'){if(location.hash)location.hash='';else exitParent();return}
   if(mode==='parent')return;
-  if(a==='share'){if(!ref||!DB){toast('Sign in to Claude to share your tree');return}S.share={code:genCode()};save();clearTimeout(saveT);flush();subscribeFam();render();const d=$('details.set');if(d)d.open=true;toast('Family link made. Copy it and send it to your parent.');return}
+  if(a==='share'){if(!ref||!DB){toast('Sign in to Claude to share your tree');return}S.share={code:genCode()};save();clearTimeout(saveT);flush();subscribeFam();render();if(!(sel&&sel.kind==='family')){const d=$('details.set');if(d)d.open=true}toast('Family link made. Copy it and send it to your parent.');return}
   if(a==='copylink'){const i=$('#flink');if(!i)return;i.select();navigator.clipboard&&navigator.clipboard.writeText(i.value).then(()=>toast('Link copied'),()=>toast('Select the link and copy it'));return}
   if(a==='unshare'){const c=S.share&&S.share.code;if(!c)return;S.share=null;famUnsub&&famUnsub();famUnsub=null;FAM=[];if(DB){DB.doc('shared/'+c+'/t/tree').delete().catch(()=>{});DB.doc('shared/'+c+'/m/rewards').delete().catch(()=>{})}save();render();toast('Family sharing is off. The old link no longer works.');return}
   if(a==='names'){sel={kind:'names'};editing=null;render();if(innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});const i=$('#nf input');i&&i.focus();return}
