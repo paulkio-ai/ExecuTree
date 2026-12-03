@@ -6,7 +6,7 @@ levels and badges.
 
 ## Run
 
-Open [`index (1).html`](<index (1).html>) in a modern web browser. No build step
+Open [`index (4).html`](index (4).html) in a modern web browser. No build step
 or package installation is required.
 
 The app saves data in the browser's local storage on the current device. If the
