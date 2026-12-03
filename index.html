@@ -184,7 +184,8 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS='executree-v1';
 const APP_URL=location.origin+location.pathname;
-const CFG=window.EXECUTREE_CONFIG||{};let sb=null,session=null,PSID=null;
+const CFG=window.EXECUTREE_CONFIG||{};let authErr='';try{const q=new URLSearchParams(location.search.slice(1)+'&'+location.hash.slice(1));const d=q.get('error_description')||q.get('error');if(d)authErr=d.replace(/\+/g,' ')}catch(e){}
+let sb=null,session=null,PSID=null;
 function initCloud(){if(sb)return sb;const key=CFG.supabaseKey||CFG.supabaseAnonKey;if(!CFG.supabaseUrl||!key||/YOUR-/.test(CFG.supabaseUrl+key)||!window.supabase)return null;try{sb=window.supabase.createClient(CFG.supabaseUrl.replace(/\/+$/,''),key)}catch(e){sb=null}return sb}
 const cloudReady=()=>!!(sb&&session&&session.user);
 const emptyS=()=>({name:'',share:null,classes:[],themes:[],tasks:[],holes:[],badges:[],set:{inOrder:true,calm:false}});
@@ -764,6 +765,7 @@ async function flush(){
   catch(e){setStatus('Saved on this device. Account save failed')}
   writing=false;if(again){again=false;flush()}
 }
+let acctErr='';
 async function connect(){
   if(!cloudReady()){setStatus('Saved on this device');return}
   try{
@@ -774,7 +776,7 @@ async function connect(){
     if(v&&(v.tasks.length||v.classes.length||(v.holes||[]).length)){S=v;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}render();setStatus('Saved to your account')}
     else if(S.tasks.length||S.classes.length){flush()}else setStatus('Saves to your account');
     if(S.share)subscribeFam();
-  }catch(e){setStatus('Saved on this device. Couldn\'t reach your account')}
+  }catch(e){acctErr=String(e&&(e.message||e.code)||'unknown error').slice(0,160);setStatus('Saved on this device. Couldn\'t reach your account');try{console.error('ExecuTree account error',e)}catch(_){}}
 }
 async function subscribeFam(){
   famUnsub&&famUnsub();famUnsub=null;FAM=[];if(!cloudReady()||!S.share)return;
@@ -838,7 +840,7 @@ function act(a){
   if(a==='mstop'){musicStop();return}
   if(a==='exitparent'){if(location.hash)location.hash='';else exitParent();return}
   if(mode==='parent')return;
-  if(a==='share'){if(!cloudReady()||!ref){showLogin('share');return}const code=genCode();sb.from('family_shares').insert({code,student_id:session.user.id}).then(({error})=>{if(error){toast('Couldn\'t turn on family sharing. Try again.');return}S.share={code};save();clearTimeout(saveT);flush();subscribeFam();render();if(!(sel&&sel.kind==='family')){const d=$('details.set');if(d)d.open=true}toast('Family link made. Copy it and send it to your parent.');});return}
+  if(a==='share'){if(!cloudReady()){showLogin('share');return}if(!ref){toast(acctErr?'Couldn\'t reach your account: '+acctErr:'Still connecting to your account. Try again in a moment.');connect();return}const code=genCode();sb.from('family_shares').insert({code,student_id:session.user.id}).then(({error})=>{if(error){toast('Couldn\'t turn on family sharing. Try again.');return}S.share={code};save();clearTimeout(saveT);flush();subscribeFam();render();if(!(sel&&sel.kind==='family')){const d=$('details.set');if(d)d.open=true}toast('Family link made. Copy it and send it to your parent.');});return}
   if(a==='copylink'){const i=$('#flink');if(!i)return;i.select();navigator.clipboard&&navigator.clipboard.writeText(i.value).then(()=>toast('Link copied'),()=>toast('Select the link and copy it'));return}
   if(a==='unshare'){const c=S.share&&S.share.code;if(!c)return;S.share=null;famUnsub&&famUnsub();famUnsub=null;FAM=[];if(cloudReady()){const id=session.user.id;Promise.all([sb.from('family_shares').delete().eq('student_id',id),sb.from('family_members').delete().eq('student_id',id),sb.from('family_views').delete().eq('student_id',id),sb.from('family_rewards').delete().eq('student_id',id)]).catch(()=>{})}save();render();toast('Family sharing is off. The old link no longer works, and connected parents lose access.');return}
   if(a==='names'){sel={kind:'names'};editing=null;render();if(innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});const i=$('#nf input');i&&i.focus();return}
@@ -958,7 +960,7 @@ document.addEventListener('submit',e=>{
 });
 let lastW=0;new ResizeObserver(()=>{const w=$('#wrap').clientWidth;if(w!==lastW){lastW=w;renderTree()}}).observe($('#wrap'));
 render();setStatus('Saved on this device');
-function showLogin(why){if(!initCloud())return;$('#lmsg').textContent=why==='parent'?'Sign in to see the student\'s tree and set rewards. Use your own email, not the student\'s.':why==='share'?'Sign in first, so your tree can be shared safely.':'Save your tree to your account, so it\'s there on any device.';const em=CFG.emailSignIn===true||!CFG.googleSignIn;$('#lgoogle').hidden=!CFG.googleSignIn;$('#lor').hidden=!(CFG.googleSignIn&&em);$('#lf').hidden=!em;$('#lstep1').hidden=false;$('#lstep2').hidden=true;$('#lerr').textContent='';$('#lguest').hidden=why==='parent';$('#login').hidden=false;setTimeout(()=>(em?$('#lemail'):$('#lgoogle')).focus(),50)}
+function showLogin(why){if(!initCloud())return;$('#lmsg').textContent=why==='parent'?'Sign in to see the student\'s tree and set rewards. Use your own email, not the student\'s.':why==='share'?'Sign in first, so your tree can be shared safely.':'Save your tree to your account, so it\'s there on any device.';const em=CFG.emailSignIn===true||!CFG.googleSignIn;$('#lgoogle').hidden=!CFG.googleSignIn;$('#lor').hidden=!(CFG.googleSignIn&&em);$('#lf').hidden=!em;$('#lstep1').hidden=false;$('#lstep2').hidden=true;$('#lerr').textContent=authErr?'Google sign-in didn\'t finish: '+authErr:'';authErr='';$('#lguest').hidden=why==='parent';$('#login').hidden=false;setTimeout(()=>(em?$('#lemail'):$('#lgoogle')).focus(),50)}
 function hideLogin(){$('#login').hidden=true}
 function onSignedIn(){
   hideLogin();const uid=session.user.id;let owner=null;try{owner=localStorage.getItem('executree-owner')}catch(e){}
@@ -982,6 +984,7 @@ function onSignedOut(){
     if(now&&now!==was)onSignedIn();
     else if(!now&&was)onSignedOut();
     else if(first&&!now){if(hashCode())startParent(hashCode());else{let g=null;try{g=localStorage.getItem('executree-guest')}catch(e){}if(g)setStatus('Saved on this device');else showLogin()}}
+    if(first&&/error_description|[?&]error=/.test(location.search+location.hash)){try{history.replaceState(null,'',location.pathname+(hashCode()?location.hash:''))}catch(e){}}
     first=false;renderHeader();if(!(sel&&sel.kind==='task'))renderPanel();
   },0)});
 })();
