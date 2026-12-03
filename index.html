@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExecuTree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm hunter's "system" screen — focused, powerful, never noisy.
+   IDEA: a glowing skill tree in a game HUD; classes are energy limbs, skills split from them, assignments are hexagon quests that light up.
+   PICTURE: the tree itself, drawn as tapered dark wood carrying blue light, shards sparking where work is done.
+   COLOUR and TYPE: near-black navy, electric blue system accent, one neon hue per class. Rajdhani for HUD labels, Atkinson Hyperlegible for reading.
+   LAYOUT: title + level + next quest, then the tree with a HUD side panel; stacks on phones. */
+:root{color-scheme:dark;--bg:#05070d;--ink:#dce8ff;--muted:#8196bd;--card:#0b1426;--line:#1c3157;--sky1:#04060c;--sky2:#0a1325;
+--ground:#081226;--ground2:#04070e;--bark:#0f1d39;--barkd:#08112a;--barkl:#1e3d70;--pri:#4cc2ff;--prink:#03101c;--late:#ff5c7a;--lockfill:#080e1c;--hud:#2b5d9c}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#0e2148 0%,transparent 60%),var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rajdhani,system-ui,sans-serif;letter-spacing:.02em;line-height:1.1;margin:0;text-wrap:balance}
+.app{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px) 48px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:end;margin-bottom:18px}
+h1{font-size:clamp(36px,5.5vw,54px);color:#e9f6ff;text-shadow:0 0 18px #4cc2ffaa,0 0 2px #4cc2ff}
+.lvl{display:inline-flex;align-items:center;gap:10px;margin-top:10px;font-family:Rajdhani,sans-serif;font-weight:700;color:var(--pri);font-size:18px}
+.lvl .xp{width:120px;height:6px;background:var(--line);overflow:hidden}.lvl .xp i{display:block;height:100%;background:linear-gradient(90deg,#4cc2ff,#a78bfa);box-shadow:0 0 10px #4cc2ff;transition:width .6s}
+.lvl small{color:var(--muted);font-family:'Atkinson Hyperlegible',sans-serif;font-weight:400;font-size:14px}
+.sub{color:var(--muted);margin:6px 0 0}
+.next{background:linear-gradient(180deg,#0d1a36f0,#081022f0);border-radius:4px;padding:14px 18px;border:1px solid var(--hud);box-shadow:0 0 22px #4cc2ff22,inset 0 0 18px #4cc2ff14;display:flex;gap:14px;align-items:center}
+.next .dot{flex:none;width:18px;height:18px;border-radius:50%;background:var(--c,var(--pri))}
+.next small{display:block;color:var(--muted);font-size:14px}
+.next b{font-size:19px;display:block}
+.next button{margin-left:auto}
+.bar{height:6px;background:var(--line);overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;background:var(--pri);box-shadow:0 0 10px var(--pri);transition:width .6s}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;align-items:center;color:var(--muted);font-size:14px;margin:8px 0 0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+#wrap{position:relative;overflow:auto;border-radius:4px;background:linear-gradient(var(--sky1),var(--sky2));border:1px solid var(--hud);box-shadow:0 0 26px #4cc2ff1f;min-height:420px}
+#tree{display:block}
+#empty{position:absolute;inset:0 0 auto;padding:36px 20px;text-align:center}
+#pbanner{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:0 0 16px;padding:12px 16px;border:1px solid #a78bfa;background:linear-gradient(180deg,#1a1440f0,#0e0b26f0);box-shadow:0 0 22px #a78bfa33;border-radius:4px}
+#pbanner b{color:#d8ccff}
+body.parent #empty{display:none}
+.fam{list-style:none;padding:0;margin:8px 0}.fam li{border:1px solid var(--line);border-radius:3px;padding:10px 12px;margin-bottom:8px;background:#050a16}
+.fam .bar{margin-top:8px}.fam .row{margin-top:8px}
+.famcard{border:1px solid #a78bfa;box-shadow:inset 0 0 16px #a78bfa18;border-radius:3px;padding:12px 14px;margin-bottom:16px}
+.famset{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.lvl{flex-wrap:wrap;row-gap:8px}.holebtn{white-space:nowrap;min-height:36px;padding:4px 12px;font-size:14px;border-color:#6d4bc9;color:#d8ccff;background:#120c2a;box-shadow:0 0 12px #a78bfa33}
+.printbtn{border-color:var(--hud);color:#bfe6ff;background:#0a1530;box-shadow:0 0 12px #4cc2ff33}
+.musicbtn{border-color:#2b8f9c;color:#a5f3fc;background:#06222a;box-shadow:0 0 12px #22d3ee33}.musicbtn.on{border-color:#22d3ee;box-shadow:0 0 16px #22d3ee88}
+.trk{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;font-weight:400;margin-bottom:8px;padding:10px 12px}
+.trk b{font-family:Rajdhani,sans-serif;font-size:19px}.trk span{font-size:13px;color:var(--muted)}.trk .st{color:#a5f3fc;font-weight:700}
+.trk[aria-pressed=true]{border-color:#22d3ee;box-shadow:0 0 14px #22d3ee55;background:#06222a}
+input[type=range]{padding:0;min-height:44px;accent-color:#22d3ee;background:transparent;border:0}
+.namegrp{border:1px solid var(--line);border-radius:3px;padding:10px 12px 2px;margin-bottom:10px;background:#050a16}
+.namegrp .sk{margin-left:18px}
+.link{min-height:36px;padding:4px 10px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chipr{position:relative;margin:0}.chipr input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.chipr span{display:inline-flex;min-width:52px;min-height:44px;align-items:center;justify-content:center;border:1px solid var(--hud);border-radius:3px;padding:0 14px;font-family:Rajdhani,sans-serif;font-weight:700;font-size:18px;background:#0a1530;cursor:pointer}
+.chipr.wide span{font-size:16px}.chipr input:checked+span{border-color:#a78bfa;background:#1a1440;color:#e9e2ff;box-shadow:0 0 12px #a78bfa66}.chipr input:focus-visible+span{outline:3px solid var(--pri);outline-offset:2px}
+fieldset{border:0;padding:0;margin:0 0 14px}legend{font-weight:700;font-size:15px;margin-bottom:8px;padding:0}
+.badgebtn{border-color:#a88a1f;color:#fde68a;background:#1f1a06;box-shadow:0 0 12px #facc1533}
+.bgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin-top:14px}.bdg{text-align:center;font-size:13px}.bdg svg{display:block;margin:0 auto 4px}.bdg b{display:block;font-family:Rajdhani,sans-serif;font-size:15px;line-height:1.1}
+.nextb{display:flex;gap:12px;align-items:center;border:1px dashed var(--hud);border-radius:3px;padding:8px 12px}
+.minib{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:8px 0}
+#bpop{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:30;padding:16px}
+.bcard{background:linear-gradient(180deg,#0d1a36,#070e1f);border:1px solid #4cc2ff;box-shadow:0 0 40px #4cc2ff55;max-width:340px;width:100%;text-align:center;padding:24px 20px;border-radius:4px;animation:bin .5s ease-out}
+.bcard small{display:block;color:#fde68a;font-family:Rajdhani,sans-serif;font-weight:700;font-size:16px;letter-spacing:.06em;margin-top:6px}.bcard h2{font-size:30px;margin:4px 0 6px}.bcard svg{filter:drop-shadow(0 0 14px #4cc2ff88)}
+@keyframes bin{from{transform:scale(.85);opacity:0}}.calm .bcard{animation:none}@media (prefers-reduced-motion:reduce){.bcard{animation:none}}
+.holecard{border:1px solid #8b5cf6;box-shadow:inset 0 0 18px #8b5cf622,0 0 16px #8b5cf622;border-radius:3px;padding:12px 14px;margin-bottom:16px;background:#0d0a22}
+.holes{list-style:none;padding:0;margin:10px 0}.holes li{border:1px solid #3b2a78;border-radius:3px;padding:10px 12px;margin-bottom:8px;background:#0a0818}
+.holes .row{margin-top:8px}.pullgrid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.portal{cursor:pointer;outline:none}.portal:focus-visible circle{stroke:#fff}
+.swirl{transform-box:fill-box;transform-origin:center;animation:spin 18s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.calm .swirl{animation:none}@media (prefers-reduced-motion:reduce){.swirl{animation:none}}
+#empty p{max-width:30ch;margin:8px auto 16px;color:var(--muted)}
+.node{cursor:pointer;outline:none}
+.lbl text,.pill text{paint-order:stroke}.lbl text{font-family:Rajdhani,sans-serif;stroke:var(--sky2);stroke-width:4px;stroke-linejoin:round}
+.node:focus-visible .ring,.node.sel .ring{stroke:var(--ink);stroke-width:3}
+.pill{cursor:pointer;outline:none}.pill:focus-visible rect{stroke:var(--ink);stroke-width:3}
+.halo{transform-box:fill-box;transform-origin:center;animation:breathe 2.8s ease-in-out infinite}
+.pill text{font-family:Rajdhani,sans-serif}
+@keyframes breathe{50%{transform:scale(1.18);opacity:.35}}
+.spark{transform-box:fill-box;transform-origin:center;animation:pop .9s ease-out forwards}
+@keyframes pop{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.calm .halo,.calm .spark{animation:none}.calm .spark{display:none}
+@media (prefers-reduced-motion:reduce){.halo,.spark,.bar i{animation:none;transition:none}.spark{display:none}}
+aside{background:linear-gradient(180deg,#0d1a36f2,#070e1ff2);border-radius:4px;border:1px solid var(--hud);box-shadow:0 0 26px #4cc2ff22,inset 0 0 24px #4cc2ff10;padding:20px;position:sticky;top:12px}
+label{display:block;font-weight:700;font-size:15px;margin:0 0 12px}
+.opt{font-weight:400;color:var(--muted)}
+input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-size:16px;color:var(--ink);background:#050a16;border:1px solid var(--line);border-radius:3px;padding:10px 12px;min-height:44px}
+textarea{resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+button{font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:8px 16px;border-radius:3px;border:1px solid var(--hud);background:#0a1530;color:var(--ink);cursor:pointer}
+button.pri{background:linear-gradient(180deg,#1f7be0,#1555b0);border-color:#6fd0ff;color:#fff;box-shadow:0 0 14px #4cc2ff55}
+button.danger{color:var(--late);border-color:#5a2338}
+.hud{position:relative}.hud::before,.hud::after{content:"";position:absolute;width:16px;height:16px;border:2px solid var(--pri);pointer-events:none;filter:drop-shadow(0 0 4px var(--pri))}.hud::before{top:-2px;left:-2px;border-right:0;border-bottom:0}.hud::after{bottom:-2px;right:-2px;border-left:0;border-top:0}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+aside h2{font-size:26px;margin-bottom:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;padding:3px 12px;border-radius:2px;border:1px solid var(--c)!important;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--ink);margin-bottom:10px;border:0;min-height:0}
+.chip::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.x{float:right;min-height:40px;padding:4px 12px}
+.due{color:var(--muted);margin:8px 0}.due.late{color:var(--late);font-weight:700}
+.lock{background:var(--lockfill);border:1px solid var(--line);border-radius:3px;padding:10px 12px;font-size:15px}
+.steps{list-style:none;padding:0;margin:10px 0}
+.steps li label{display:flex;gap:10px;align-items:center;font-weight:400;font-size:16px;margin:0;min-height:44px}
+.steps input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--pri)}
+.steps .d{text-decoration:line-through;color:var(--muted)}
+.addstep{display:flex;gap:8px}.addstep input{margin:0}
+.notes{white-space:pre-wrap;background:#050a16;border-radius:3px;padding:10px 12px;font-size:15px}
+.sw{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.sw button{width:44px;height:44px;padding:0;border-radius:3px;background:var(--c);box-shadow:0 0 10px var(--c);border:3px solid transparent}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+details.set{margin-top:16px}details.set summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.tog{display:flex;align-items:center;gap:10px;font-weight:400}.tog input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--pri)}
+
+.rw{display:block;font-size:14px;color:var(--muted);margin:-6px 0 6px 32px}
+.rw b{color:var(--ink)}
+.link{min-height:32px;padding:2px 10px;font-size:13px;border-radius:9px}
+.steps li{border-bottom:1px solid var(--line)}
+.ai{background:#050a16;border:1px solid var(--line);border-radius:3px;padding:12px 14px;margin:12px 0}
+.ai ol{padding-left:4px;list-style:none;margin:8px 0}.ai li label{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:0 0 6px;font-size:15px}
+.ai li input{width:22px;height:22px;min-height:0;margin:2px 0 0;flex:none;accent-color:var(--pri)}
+.tip{font-size:14px;color:var(--muted);margin:6px 0 0}
+.big{border:1px solid var(--c,var(--line));box-shadow:inset 0 0 14px #e0a80018;border-radius:3px;padding:10px 12px;margin-top:14px}
+.big label{margin:0}
+.lockd{margin:0 0 8px;font-size:15px}
+.sklist{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}.sklist button{display:flex;justify-content:space-between;font-weight:700;text-align:left}
+.ropts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.ropt{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:10px 12px;font-weight:400}
+.ropt span{font-size:13px;color:var(--muted)}
+.ropt[aria-pressed=true]{border-color:#e0a800;background:color-mix(in srgb,#e0a800 14%,var(--card))}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0b1a38f5;color:var(--ink);border:1px solid var(--pri);box-shadow:0 0 24px #4cc2ff55;border-radius:3px;padding:10px 12px 10px 18px;display:none;gap:12px;align-items:center;max-width:calc(100vw - 24px);z-index:9;box-shadow:0 8px 24px #0003}
+#toast.on{display:flex}#toast button{background:transparent;color:var(--pri);border-color:var(--pri)}
+.status{font-size:13px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}aside{position:static}.top{grid-template-columns:minmax(0,1fr)}#wrap{max-height:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div>
+      <h1>ExecuTree</h1>
+      <p class="sub">Clear quests. Grow your tree. Level up.</p>
+      <div class="lvl" aria-live="polite"><button class="holebtn" data-a="holes" id="holebtn">Attentional Black Holes</button><button class="holebtn printbtn" data-a="print" id="printbtn">Print tree</button><button class="holebtn musicbtn" data-a="music" id="musicbtn" aria-label="Background music">♪ Music</button><button class="holebtn badgebtn" data-a="badges" id="badgebtn">Badges</button><span id="lv">LV. 1</span><span class="xp" aria-hidden="true"><i id="xp" style="width:0"></i></span><small id="xpt"></small></div>
+    </div>
+    <div>
+      <div class="next hud" id="next"></div>
+      <div class="bar" aria-hidden="true"><i id="pbar" style="width:0"></i></div>
+      <div class="meta"><span id="ptext"></span><span class="status" id="status" aria-live="polite"></span></div>
+    </div>
+  </div>
+  <div id="pbanner" hidden role="status"><span id="ptxt"></span><button data-a="exitparent">Leave family view</button></div>
+  <main>
+    <div id="wrap">
+      <svg id="tree" role="group" aria-label="Assignment skill tree"></svg>
+      <div id="empty" hidden>
+        <h2>Your tree is ready to grow</h2>
+        <p>Add your first assignment. Each class grows its own branch. Skills are optional: add them if you want smaller branches inside a class.</p>
+        <button class="pri" data-a="example">Show me an example tree</button>
+      </div>
+    </div>
+    <aside id="panel" class="hud" aria-live="polite"></aside>
+  </main>
+</div>
+<div id="bpop" hidden role="dialog" aria-modal="true" aria-labelledby="bpt"><div class="bcard"><div id="bsvg"></div><small>Achievement unlocked</small><h2 id="bpt"></h2><p id="bpd" class="tip"></p><div class="row" style="justify-content:center"><button class="pri" id="bclose">Nice!</button><button id="bview">See my badges</button></div></div></div>
+<div id="toast" role="status"><span id="tmsg"></span><button id="tundo" hidden>Undo</button></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const PAL=['#38bdf8','#fb923c','#a78bfa','#2dd4bf','#f472b6','#4ade80','#facc15','#818cf8'];
+const OLD=['#3b82c4','#d9822b','#8e5bb5','#2a9d8f','#d1495b','#6a994e','#c9a227','#5c6bc0'];const toPal=c=>OLD.includes(c)?PAL[OLD.indexOf(c)]:c;
+const uid=()=>Math.random().toString(36).slice(2,10);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS='executree-v1';
+const APP_URL='https://claude.ai/artifact/8v2mtf99NyQqFkGxhYyRA5';
+let DB=null,USER=null,FAM=[],famUnsub=null,treeUnsub=null,mode='student',pcode='',famRef=null,famWriteOK=true,famBusy=false;
+const genCode=()=>{const a=new Uint32Array(4);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(36).padStart(7,'0').slice(-4)).join('')};
+const cleanFam=o=>(o&&Array.isArray(o.items)?o.items:[]).slice(0,30).filter(x=>x&&x.id).map(x=>({id:String(x.id).slice(0,20),n:Math.max(1,Math.min(500,Math.round(+x.n)||1)),text:String(x.text||'').slice(0,80),from:String(x.from||'').slice(0,30),scope:String(x.scope||'all').slice(0,20),given:typeof x.given==='number'?Math.max(0,Math.min(999,Math.round(x.given))):(x.given?1:0),repeat:!!x.repeat,base:Math.max(0,Math.round(+x.base)||0)}));
+const hashCode=()=>{const m=/^#family-([a-z0-9]{16})$/.exec(location.hash);return m?m[1]:''};
+let S={name:'',classes:[],themes:[],tasks:[],holes:[],set:{inOrder:true,calm:false}};
+let sel=null,editing=null,lastTheme=null,lastClass=null,skillX={},undoSnap=null,centered=false;
+
+function clean(o){
+  if(!o||typeof o!=='object')return null;
+  const classes=Array.isArray(o.classes)?o.classes.filter(c=>c&&c.id).map(c=>({id:String(c.id),name:String(c.name||'Class').slice(0,40),color:PAL.includes(toPal(c.color))?toPal(c.color):PAL[0],ex:c.ex===undefined?undefined:!!c.ex})):[];
+  const cids=new Set(classes.map(c=>c.id));let gen=null;
+  const themes=Array.isArray(o.themes)?o.themes.filter(t=>t&&t.id).map(t=>{let cid=String(t.classId||'');if(!cids.has(cid)){if(!gen){gen={id:uid(),name:'My classes',color:PAL.includes(toPal(t.color))?toPal(t.color):PAL[0]};classes.push(gen);cids.add(gen.id)}cid=gen.id}return {id:String(t.id),name:t.general?'':String(t.name||'Skill').slice(0,40),classId:cid,color:PAL[0],general:!!t.general}}):[];
+  const ids=new Set(themes.map(t=>t.id));
+  const tasks=Array.isArray(o.tasks)?o.tasks.filter(t=>t&&t.id&&ids.has(String(t.themeId))).map(t=>({id:String(t.id),themeId:String(t.themeId),title:String(t.title||'Untitled').slice(0,120),due:/^\d{4}-\d\d-\d\d$/.test(t.due)?t.due:'',notes:String(t.notes||'').slice(0,2000),steps:Array.isArray(t.steps)?t.steps.slice(0,30).map(s=>({t:String(s&&s.t||'').slice(0,120),d:!!(s&&s.d),r:String(s&&s.r||'').slice(0,80),m:Math.max(0,Math.min(240,Math.round(+(s&&s.m)||0)))})):[],reward:String(t.reward||'').slice(0,120),rewardMode:['small','big'].includes(t.rewardMode)?t.rewardMode:(t.reward?'big':(Array.isArray(t.steps)&&t.steps.some(z=>z&&z.r)?'small':'')),done:!!t.done,order:+t.order||0})):[];
+  const EXT=new Set(['Pick a topic','Find 3 sources','Build the model','Lab safety quiz','Measure with a scale','Read chapters 1–3','Read chapters 4–6','Paragraph outline','First draft','Worksheet 4.1','Worksheet 4.2','Quiz review']);
+  classes.forEach(c=>{if(c.ex!==undefined)return;const ids=new Set(themes.filter(t=>t.classId===c.id).map(t=>t.id)),ts=tasks.filter(t=>ids.has(t.themeId));c.ex=['Science','English','Math'].includes(c.name)&&ts.length>0&&ts.every(t=>EXT.has(t.title))});
+  return {name:String(o.name||'').slice(0,40),share:o.share&&/^[a-z0-9]{16}$/.test(o.share.code)?{code:o.share.code}:null,classes,themes,tasks,badges:Array.isArray(o.badges)?o.badges.filter(b=>b&&b.n>0&&b.n%3===0&&b.n<=3000).slice(0,1000).map(b=>({n:Math.round(b.n),at:/^\d{4}-\d\d-\d\d$/.test(b.at)?b.at:''})):[],holes:Array.isArray(o.holes)?o.holes.slice(0,12).filter(h=>h&&h.id&&h.name).map(h=>({id:String(h.id).slice(0,20),name:String(h.name).slice(0,40),where:String(h.where||'').slice(0,20),plan:String(h.plan||'').slice(0,200),reward:!!h.reward,pulls:Math.max(0,Math.min(9999,Math.round(+h.pulls)||0))})):[],set:{inOrder:!o.set||o.set.inOrder!==false,calm:!!(o.set&&o.set.calm),holesSkip:!!(o.set&&o.set.holesSkip),shareHoles:!!(o.set&&o.set.shareHoles),exMig:!!(o.set&&o.set.exMig),mtrack:o.set&&['rain','drive','data','focus','3am','lockin','shift','flow'].includes(o.set.mtrack)?o.set.mtrack:'rain',mvol:o.set&&o.set.mvol>=0&&o.set.mvol<=100?Math.round(o.set.mvol):40}};
+}
+try{const v=stripEx(clean(JSON.parse(localStorage.getItem(LS))));if(v)S=v}catch(e){}
+
+function persistable(){const d=JSON.parse(JSON.stringify(S)),ex=new Set(d.classes.filter(c=>c.ex).map(c=>c.id));if(!ex.size)return d;const sk=new Set(d.themes.filter(t=>ex.has(t.classId)).map(t=>t.id));d.classes=d.classes.filter(c=>!ex.has(c.id));d.themes=d.themes.filter(t=>!sk.has(t.id));d.tasks=d.tasks.filter(t=>!sk.has(t.themeId));return d}
+function stripEx(v){if(!v)return v;const ex=new Set(v.classes.filter(c=>c.ex).map(c=>c.id)),sk=new Set(v.themes.filter(t=>ex.has(t.classId)).map(t=>t.id));v.classes=v.classes.filter(c=>!ex.has(c.id));v.themes=v.themes.filter(t=>!sk.has(t.id));v.tasks=v.tasks.filter(t=>!sk.has(t.themeId));
+  if(!v.set.exMig){const done=v.tasks.filter(t=>t.done).length;v.badges=(v.badges||[]).filter(b=>b.n<=done);v.set.exMig=true}return v}
+const theme=id=>S.themes.find(t=>t.id===id);
+const klass=id=>S.classes.find(c=>c.id===id);
+const skillsOf=cid=>S.themes.filter(t=>t.classId===cid).sort((a,b)=>(b.general?1:0)-(a.general?1:0));
+const named=cid=>skillsOf(cid).filter(t=>!t.general);
+function generalOf(cid){let g=S.themes.find(t=>t.classId===cid&&t.general);if(!g){g={id:uid(),name:'',classId:cid,color:PAL[0],general:true};S.themes.push(g)}return g}
+const classTasks=cid=>S.tasks.filter(t=>{const k=theme(t.themeId);return k&&k.classId===cid});
+function syncColors(){S.themes.forEach(t=>{const c=klass(t.classId);if(c)t.color=c.color})}
+const path2=t=>{const k=theme(t.themeId),c=k&&klass(k.classId);return k&&k.general?(c?c.name:''):(c?c.name+' › ':'')+(k?k.name:'')};
+const task=id=>S.tasks.find(t=>t.id===id);
+const tasksOf=id=>S.tasks.filter(t=>t.themeId===id).sort((a,b)=>a.order-b.order);
+function reindex(id){tasksOf(id).forEach((t,i)=>t.order=i)}
+function stateOf(t){
+  if(t.done)return 'done';
+  if(S.set.inOrder){const list=tasksOf(t.themeId);const i=list.indexOf(t);if(list.slice(0,i).some(x=>!x.done))return 'locked'}
+  return 'open';
+}
+function nextUp(){
+  const open=S.tasks.filter(t=>stateOf(t)==='open');
+  const ti=t=>S.themes.findIndex(x=>x.id===t.themeId);
+  open.sort((a,b)=>(a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:ti(a)-ti(b)||a.order-b.order);
+  return open[0]||null;
+}
+function dueInfo(d){
+  if(!d)return {txt:'',late:false};
+  const t0=new Date();t0.setHours(0,0,0,0);
+  const n=Math.round((new Date(d+'T00:00')-t0)/864e5);
+  if(n<0)return {txt:(-n)+' day'+(n===-1?'':'s')+' overdue',late:true};
+  if(n===0)return {txt:'Due today',late:false};
+  if(n===1)return {txt:'Due tomorrow',late:false};
+  return {txt:'Due in '+n+' days',late:false};
+}
+function wrapText(s,n){
+  const out=[''];
+  for(const w of s.split(/\s+/)){
+    const cur=out[out.length-1];
+    if(cur&&(cur+' '+w).length>n){if(out.length===2){out[1]=out[1].slice(0,n-1)+'…';return out}out.push(w)}
+    else out[out.length-1]=(cur?cur+' ':'')+w;
+  }
+  return out.map(l=>l.length>n+1?l.slice(0,n)+'…':l);
+}
+
+/* ---------- header ---------- */
+function renderHeader(){
+  const total=S.tasks.length,done=S.tasks.filter(t=>t.done).length;
+  $('#pbar').style.width=total?(done/total*100)+'%':'0';
+  $('#ptext').textContent=total?done+' of '+total+' quests cleared':'No quests yet';
+  const bb=$('#badgebtn');if(bb)bb.textContent='Badges'+((S.badges||[]).length?' · '+S.badges.length:'');const hb=$('#holebtn');if(hb){hb.textContent='Attentional Black Holes'+((S.holes||[]).length?' · '+S.holes.length:'');hb.hidden=mode==='parent'}const lv=Math.floor(done/3)+1,into=done%3;$('#lv').textContent='LV. '+lv;$('#xp').style.width=(into/3*100)+'%';$('#xpt').textContent=(3-into)+' more to level up';
+  const n=nextUp(),el=$('#next');
+  if(n){const th=theme(n.themeId),d=dueInfo(n.due);
+    el.style.setProperty('--c',th.color);
+    el.innerHTML='<span class="dot"></span><div><small>Next quest · '+esc(path2(n))+(d.txt?' · '+esc(d.txt):'')+'</small><b>'+esc(n.title)+'</b></div><button data-open="'+esc(n.id)+'">Open</button>';
+  }else el.innerHTML='<span class="dot"></span><div><small>Next quest</small><b>'+(total?'Every quest is cleared. Great work!':'Add an assignment to start your tree.')+'</b></div>';
+}
+
+/* ---------- tree ---------- */
+function renderTree(){
+  const svg=$('#tree'),wrap=$('#wrap'),narrow=wrap.clientWidth<520,colW=narrow?146:160,gap=30,step=118;
+  const groups=S.classes.map(c=>({c,sk:skillsOf(c.id).filter(t=>!t.general||tasksOf(t.id).length)}));
+  const contentW=groups.reduce((a,g)=>a+Math.max(1,g.sk.length)*colW,0)+Math.max(0,groups.length-1)*gap;
+  const W=Math.max(wrap.clientWidth-4,contentW+60,320);
+  const maxN=Math.max(2,...S.themes.map(t=>tasksOf(t.id).length));
+  const HL=(S.holes||[]).slice(0,8),H=Math.max(540,430+maxN*step)+(HL.length?70:0);
+  const rx=W/2,gy=H-58,trunkTop=H-205,classY=H-272,skillY=H-362;
+  svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  const nxt=nextUp();skillX={};
+  const P=v=>v.toFixed(1);
+  const cr=(pts,seg)=>{const out=[];for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;for(let j=0;j<seg;j++){const t=j/seg,t2=t*t,t3=t2*t;out.push([0,1].map(k=>.5*(2*p1[k]+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3)))}}out.push(pts[pts.length-1]);return out};
+  const taper=(pts,w0,w1)=>{const n=pts.length,len=[0];for(let i=1;i<n;i++)len.push(len[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const T=len[n-1]||1,L=[],R=[];
+    for(let i=0;i<n;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)];let tx=b[0]-a[0],ty=b[1]-a[1];const m=Math.hypot(tx,ty)||1;tx/=m;ty/=m;const w=(w0+(w1-w0)*len[i]/T)/2;L.push([pts[i][0]-ty*w,pts[i][1]+tx*w]);R.push([pts[i][0]+ty*w,pts[i][1]-tx*w])}
+    return 'M'+L.map(p=>P(p[0])+' '+P(p[1])).join('L')+'L'+R.reverse().map(p=>P(p[0])+' '+P(p[1])).join('L')+'Z'};
+  let CUR='#4cc2ff';
+  const leaf=(x,y,rot,sz,i)=>'<path transform="translate('+P(x)+' '+P(y)+') rotate('+rot.toFixed(0)+') scale('+(sz*.8).toFixed(2)+')" d="M0 -6L2.6 0L0 6L-2.6 0Z" fill="'+(i%3?CUR:'#e6f6ff')+'" opacity="'+(i%2?.95:.7)+'"/>';
+  const line=(pts,col,op,w)=>'<path d="M'+pts.map(p=>P(p[0])+' '+P(p[1])).join('L')+'" fill="none" stroke="'+col+'" stroke-opacity="'+op+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>';
+  const hex=r=>{let d='';for(let i=0;i<6;i++){const a=(i*60-90)*Math.PI/180;d+=(i?'L':'M')+P(Math.cos(a)*r)+' '+P(Math.sin(a)*r)}return d+'Z'};
+  const rnd=s=>{const v=Math.sin(s*12.9898)*43758.5453;return v-Math.floor(v)};
+  let defs='<defs><linearGradient id="bk" x1="0" x2="1"><stop offset="0" style="stop-color:var(--barkd)"/><stop offset=".45" style="stop-color:var(--barkl)"/><stop offset="1" style="stop-color:var(--barkd)"/></linearGradient>'+
+    '<linearGradient id="gr" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--ground)"/><stop offset="1" style="stop-color:var(--ground2)"/></linearGradient>'+
+    '<filter id="gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'+
+    '<radialGradient id="aura"><stop offset="0" stop-color="#4cc2ff" stop-opacity=".22"/><stop offset="1" stop-color="#4cc2ff" stop-opacity="0"/></radialGradient></defs>';
+  let g=defs+'<rect x="0" y="'+gy+'" width="'+W+'" height="'+(H-gy)+'" fill="url(#gr)"/>';
+  for(let i=0;i<Math.round(W*H/9000);i++)g+='<circle cx="'+P(rnd(i)*W)+'" cy="'+P(rnd(i+.37)*gy)+'" r="'+P(.5+rnd(i+.71))+'" fill="#9fd8ff" opacity="'+P(.15+rnd(i+.13)*.4)+'"/>';
+  g+='<ellipse cx="'+rx+'" cy="'+(gy-120)+'" rx="'+Math.min(W*.45,420)+'" ry="'+Math.min(H*.45,360)+'" fill="url(#aura)"/>';
+  g+='<path d="M0 '+gy+'H'+W+'" stroke="#4cc2ff" stroke-opacity=".55" stroke-width="1.2"/>';
+  [10,24,44].forEach((o,i)=>g+='<path d="M0 '+(gy+o)+'H'+W+'" stroke="#4cc2ff" stroke-opacity="'+(.22-i*.06)+'"/>');
+  for(let i=-10;i<=10;i++)g+='<path d="M'+P(rx+i*22)+' '+gy+'L'+P(rx+i*110)+' '+H+'" stroke="#4cc2ff" stroke-opacity=".1"/>';
+  let wood='',glow='',leaves='',nodes='',pills='';
+  // trunk with root flare
+  const tw=Math.min(46,22+S.classes.length*5),tb=tw+16;
+  wood+='<path d="M'+P(rx-tb/2-26)+' '+(gy+6)+'C'+P(rx-tb/2-8)+' '+(gy-2)+' '+P(rx-tb/2)+' '+(gy-18)+' '+P(rx-tb/2+2)+' '+(gy-40)+'C'+P(rx-tw/2-2)+' '+(gy-80)+' '+P(rx-tw/2)+' '+(trunkTop+30)+' '+P(rx-tw/2+3)+' '+trunkTop+'L'+P(rx+tw/2-3)+' '+trunkTop+'C'+P(rx+tw/2)+' '+(trunkTop+30)+' '+P(rx+tw/2+2)+' '+(gy-80)+' '+P(rx+tb/2-2)+' '+(gy-40)+'C'+P(rx+tb/2)+' '+(gy-18)+' '+P(rx+tb/2+8)+' '+(gy-2)+' '+P(rx+tb/2+26)+' '+(gy+6)+'Z" fill="url(#bk)"/>';
+  glow+=line([[rx-tw/2+3,gy-30],[rx-tw/2+4,trunkTop+4]],'#4cc2ff',.55,1.5)+line([[rx+tw/2-3,gy-30],[rx+tw/2-4,trunkTop+4]],'#4cc2ff',.55,1.5)+line([[rx,gy-6],[rx,trunkTop+20]],'#4cc2ff',.8,2);
+  for(let i=0;i<5;i++){const x=rx-tw/2+6+i*(tw-12)/4;wood+='<path d="M'+P(x)+' '+(gy-12)+'C'+P(x+(rnd(i)-.5)*6)+' '+P(gy-60)+' '+P(x+(rnd(i+3)-.5)*6)+' '+P(trunkTop+40)+' '+P(x*.9+rx*.1)+' '+(trunkTop+8)+'" fill="none" stroke="#4cc2ff" stroke-width="1" opacity=".18"/>'}
+  const short=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;
+  const pill=(attr,label,x,y,w,h,fill,stroke,ink,font,sel)=>'<g class="pill" '+attr+' tabindex="0" role="button" transform="translate('+P(x)+' '+y+')"><rect x="'+P(-w/2)+'" y="'+(-h/2)+'" width="'+P(w)+'" height="'+h+'" rx="2" fill="'+fill+'" stroke="'+(sel?'#fff':stroke)+'" stroke-width="'+(sel?2.5:1.5)+'" filter="url(#gl)"/><text text-anchor="middle" dy="5" font-size="'+font+'" font-weight="700" fill="'+ink+'">'+label+'</text></g>';
+  let x0=(W-contentW)/2;
+  groups.forEach(({c,sk},gi)=>{
+    const cols=Math.max(1,sk.length),cx=x0+cols*colW/2,ct=classTasks(c.id),cd=ct.filter(a=>a.done).length,cfull=ct.length&&cd===ct.length;
+    CUR=c.color;
+    const limb=cr([[rx,trunkTop+24],[rx+(cx-rx)*.35,trunkTop-6],[cx,classY],[cx+(rnd(gi)-.5)*8,classY-34]],10);
+    wood+='<path d="'+taper(limb,Math.max(12,tw*.62),11)+'" fill="url(#bk)"/>';glow+=line(limb,c.color,cfull?1:.55,cfull?3:2);
+    if(cfull)limb.forEach((p,i)=>{if(i%3===1)leaves+=leaf(p[0],p[1],(i%2?-1:1)*(40+rnd(i+gi)*50)+(i%2?180:0),.9,i+gi)});
+    sk.forEach((t,i)=>{
+      const x=x0+(i+.5)*colW,list=tasksOf(t.id);skillX[t.id]=x;
+      const pts=list.map((_,k)=>[x+(k?(k%2?8:-8):0),skillY-96-k*step]);
+      const top=list.length?pts[pts.length-1]:[x,skillY-20];
+      const path=cr([[cx,classY-20],[cx+(x-cx)*.55,(classY+skillY)/2-6],[x,skillY]].concat(pts,[[top[0]+(rnd(i)-.5)*14,top[1]-46]]),8);
+      wood+='<path d="'+taper(path,9,1.5)+'" fill="var(--bark)"/>';
+      let lead=0;while(lead<list.length&&list[lead].done)lead++;
+      glow+=line(path,c.color,.22,1.5);if(lead)glow+=line(path.slice(0,(3+lead-1)*8+1),c.color,1,2.5);
+      // side twigs for a natural silhouette
+      pts.forEach((p,k)=>{const s=k%2?1:-1,ex=p[0]+s*(30+rnd(k+i)*14),ey=p[1]-48-rnd(k)*10;const tw2=cr([[p[0],p[1]-24],[p[0]+s*14,p[1]-38],[ex,ey]],5);wood+='<path d="'+taper(tw2,3.2,.8)+'" fill="var(--bark)"/>';if(list[k].done)glow+=line(tw2,c.color,.8,1.2);
+        if(list[k].done){for(let j=0;j<4;j++)leaves+=leaf(ex-s*j*6,ey+j*5,s>0?-25-j*35:205+j*35,1.1-j*.12,k+j+i);}});
+      list.forEach((a,k)=>{
+        const [nx,y]=pts[k],st=stateOf(a),isSel=sel&&sel.kind==='task'&&sel.id===a.id,d=dueInfo(a.due);
+        if(st==='done')for(let j=0;j<7;j++){const an=j/7*Math.PI*2+rnd(k+j)*.5;leaves+=leaf(nx+Math.cos(an)*30,y+Math.sin(an)*30,an*180/Math.PI+rnd(j)*30,1+rnd(j+k)*.35,j+k)}
+        const fill=st==='done'?c.color:st==='locked'?'var(--lockfill)':'var(--card)',stroke=st==='locked'?'var(--line)':c.color;
+        let s='<g class="node'+(isSel?' sel':'')+'" data-id="'+esc(a.id)+'" tabindex="0" role="button" aria-label="'+esc(a.title+', '+(st==='done'?'done':st==='locked'?'locked':'ready'))+'" transform="translate('+P(nx)+' '+y+')">';
+        if(nxt&&nxt.id===a.id)s+='<path class="halo" d="'+hex(36)+'" fill="'+c.color+'" opacity=".28" filter="url(#gl)"/>';
+        s+='<path class="ring" d="'+hex(27)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(st==='locked'?1.2:2.5)+'"'+(st==='locked'?' stroke-dasharray="4 4"':' filter="url(#gl)"')+'/>';
+        if(st!=='locked')s+='<path d="'+hex(21)+'" fill="none" stroke="'+(st==='done'?'#ffffff':c.color)+'" stroke-opacity=".35" stroke-width="1"/>';
+        if(st!=='done'&&a.steps.length){const f=a.steps.filter(z=>z.d).length/a.steps.length;
+          s+='<path d="'+hex(32)+'" fill="none" stroke="var(--line)" stroke-width="2.5"/>';
+          if(f)s+='<path d="'+hex(32)+'" pathLength="100" fill="none" stroke="'+c.color+'" stroke-width="2.5" stroke-dasharray="'+(f*100).toFixed(1)+' 100"/>';}
+        if(st==='done')s+=' <path d="M-9 0l6 6 12-13" fill="none" stroke="#03101c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+        else if(st==='locked')s+='<rect x="-7" y="-2" width="14" height="11" rx="2" fill="var(--muted)"/><path d="M-4.5 -2v-3.5a4.5 4.5 0 0 1 9 0v3.5" fill="none" stroke="var(--muted)" stroke-width="2.5"/>';
+        else s+='<text text-anchor="middle" dy="6" font-family="Rajdhani" font-weight="700" font-size="21" fill="'+c.color+'">'+(k+1)+'</text>';
+        if(a.rewardMode==='big'&&a.reward)s+='<path transform="translate(-28 -26)" d="M0 -8l2.4 5 5.5.6-4.1 3.7 1.1 5.4L0 4l-4.9 2.7 1.1-5.4-4.1-3.7 5.5-.6z" fill="#e0a800" stroke="var(--card)" stroke-width="1.5"/>';
+        if(d.late&&st!=='done')s+='<circle cx="19" cy="-19" r="6.5" fill="var(--late)" stroke="var(--card)" stroke-width="2"/>';
+        s+='<g class="lbl">';wrapText(a.title,16).forEach((l,j)=>{s+='<text text-anchor="middle" y="'+(50+j*16)+'" font-size="15" fill="'+(st==='locked'?'var(--muted)':'var(--ink)')+'"'+(j===0?' font-weight="700"':' font-weight="600"')+'>'+esc(l)+'</text>'});
+        nodes+=s+'</g></g>';
+      });
+      const done=list.filter(a=>a.done).length,full=list.length&&done===list.length,lab=short(t.name,13);
+      if(!t.general)pills+=pill('data-theme="'+esc(t.id)+'" aria-label="'+esc('Skill '+t.name+', '+done+' of '+list.length+' done')+'"',(full?'✓ ':'')+esc(lab)+' · '+done+'/'+list.length,x,skillY,Math.min(colW-12,lab.length*8.2+58),30,full?c.color:'#081124',c.color,full?'#03101c':'var(--ink)',14,sel&&sel.kind==='theme'&&sel.id===t.id);
+    });
+    const cl=short(c.name,Math.max(10,Math.floor((cols*colW-60)/10)));
+    pills+=pill('data-class="'+esc(c.id)+'" aria-label="'+esc('Class '+c.name+', '+cd+' of '+ct.length+' done')+'"',(cfull?'✓ ':'')+esc(cl)+' · '+cd+'/'+ct.length,cx,classY,Math.min(cols*colW-12,cl.length*10+76),36,cfull?c.color:'#0a1630',c.color,cfull?'#03101c':c.color,17,sel&&sel.kind==='class'&&sel.id===c.id);
+    x0+=cols*colW+gap;
+  });
+  let holes='';
+  HL.forEach((h,i)=>{const x=W*(i+1)/(HL.length+1),y=40,lab=h.name.length>14?h.name.slice(0,13)+'…':h.name;
+    holes+='<g class="portal" data-a="holes" tabindex="0" role="button" aria-label="'+esc('Attentional black hole: '+h.name)+'" transform="translate('+P(x)+' '+y+')"><circle r="20" fill="url(#bh)" stroke="#8b5cf6" stroke-width="1.5" filter="url(#gl)"/>'+
+      '<g class="swirl"><path d="M-13 0a13 13 0 0 1 22-9M13 0a13 13 0 0 1-22 9" fill="none" stroke="#c4b5fd" stroke-opacity=".7" stroke-width="1.5" stroke-linecap="round"/></g><circle r="5" fill="#000"/>'+
+      '<text y="38" text-anchor="middle" font-family="Rajdhani,sans-serif" font-weight="700" font-size="13" fill="#c4b5fd" style="paint-order:stroke;stroke:#05070d;stroke-width:4px">'+esc(lab)+'</text></g>'});
+  g=g.replace('</defs>','<radialGradient id="bh"><stop offset=".35" stop-color="#000"/><stop offset=".8" stop-color="#2a1260"/><stop offset="1" stop-color="#6d4bc9"/></radialGradient></defs>');
+  g+=wood+'<g filter="url(#gl)">'+glow+leaves+'</g>'+nodes+pills+holes;
+  g+='<text x="'+rx+'" y="'+(H-18)+'" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="17" letter-spacing="2" fill="#bfe6ff">'+esc((S.name||'My tree').toUpperCase())+'</text><g id="fx"></g>';
+  svg.innerHTML=g;
+  $('#empty').hidden=S.classes.length>0;
+  if(!centered&&W>wrap.clientWidth){const cx=nxt&&skillX[nxt.themeId]!=null?skillX[nxt.themeId]:rx;wrap.scrollLeft=Math.max(0,cx-wrap.clientWidth/2);centered=true}
+}
+
+/* ---------- panel ---------- */
+function form(){
+  const e=editing&&task(editing);
+  const tid=e?e.themeId:(lastTheme&&theme(lastTheme)?lastTheme:'');
+  const cid=tid?theme(tid).classId:(lastClass&&klass(lastClass)?lastClass:(S.classes[0]||{}).id||'__new');
+  const copts=S.classes.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===cid?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+  const sk=cid==='__new'?[]:named(cid);
+  const exs=S.classes.filter(c=>c.ex);
+  return (exs.length?'<div class="holecard" style="border-color:var(--hud);background:#0a1530;box-shadow:inset 0 0 18px #4cc2ff18"><b>You\'re looking at an example tree</b><p class="tip" style="margin:4px 0 0">'+esc(exs.map(c=>c.name).join(', '))+' '+(exs.length===1?'is':'are')+' only there to show how ExecuTree works. The example isn\'t saved, so it\'s gone the next time you open the app.</p><div class="row"><button class="pri" data-a="clearex">Remove the example</button></div></div>':'')+holesPrompt()+(FAM.length?'<div class="famcard"><b>Family rewards</b>'+famList(false)+'</div>':'')+'<form id="f"><h2>'+(e?'Edit assignment':'Add an assignment')+'</h2>'+
+  '<label>What do you need to do?<input name="title" required maxlength="120" value="'+esc(e?e.title:'')+'" placeholder="e.g. Read chapter 4"></label>'+
+  '<label>Class<select name="cls">'+copts+'<option value="__new"'+(cid==='__new'?' selected':'')+'>+ New class…</option></select></label>'+
+  '<label class="newc"'+(cid==='__new'?'':' hidden')+'>New class name<input name="newcls" maxlength="40" placeholder="e.g. Math"></label>'+
+  '<label>Skill in this class <span class="opt">optional</span><select name="theme">'+skillOpts(sk,tid)+'</select></label>'+
+  (S.classes.length?'<div style="margin:-4px 0 12px"><button type="button" class="link" data-a="names">Rename classes or skills</button></div>':'')+
+  '<label class="newt" hidden>New skill name<input name="newtheme" maxlength="40" placeholder="e.g. Fractions"></label>'+
+  '<label>Due date <span class="opt">optional</span><input type="date" name="due" value="'+esc(e?e.due:'')+'"></label>'+
+  '<label>Chunks <span class="opt">one per line, optional — or let AI suggest them later</span><textarea name="steps" rows="3" placeholder="Find 3 sources&#10;Write notes">'+esc(e?e.steps.map(s=>s.t).join('\n'):'')+'</textarea></label>'+
+  '<label>Assignment instructions <span class="opt">optional — paste them so AI can help chunk it</span><textarea name="notes" rows="3">'+esc(e?e.notes:'')+'</textarea></label>'+
+  '<div class="row"><button class="pri">'+(e?'Save changes':'Add to tree')+'</button>'+(e?'<button type="button" data-a="cancel">Cancel</button>':'')+'</div></form>'+settings();
+}
+function skillOpts(sk,tid){
+  return '<option value="__none">No skill (just the class)</option>'+sk.map(t=>'<option value="'+esc(t.id)+'"'+(t.id===tid?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'<option value="__new">+ New skill…</option>';
+}
+function settings(){
+  return '<details class="set"><summary>Settings</summary>'+
+  '<label>Name at the root of the tree<input id="sname" maxlength="40" value="'+esc(S.name)+'" placeholder="Start"></label>'+
+  '<label class="tog"><input type="checkbox" id="sorder"'+(S.set.inOrder?' checked':'')+'> Unlock assignments in order on each skill branch</label>'+
+  '<label class="tog"><input type="checkbox" id="scalm"'+(S.set.calm?' checked':'')+'> Calm mode (no moving effects)</label>'+
+  '<label class="tog"><input type="checkbox" id="sholes"'+(S.set.shareHoles?' checked':'')+'> Let family see my attentional black holes (they can use them as reward ideas)</label>'+
+  '<label>Backup <span class="opt">copy to save, paste to restore</span><textarea id="bk" rows="3" placeholder="Paste a backup here"></textarea></label>'+
+  '<div class="row"><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore</button></div>'+famSettings()+'<div class="famset"><b>Start over</b><p class="tip">Deletes every class, skill and assignment on your tree. Your attentional black holes and settings stay.</p><div class="row"><button type="button" class="danger" data-a="wipe">Delete my whole tree</button></div></div>'+'</details>';
+}
+function details(a){
+  const t=theme(a.themeId),st=stateOf(a),d=dueInfo(a.due),list=tasksOf(a.themeId),i=list.indexOf(a);
+  const prev=list.slice(0,i).reverse().find(x=>!x.done)||list[i-1];
+  return '<button class="x" data-a="close" aria-label="Close">×</button><span class="chip" style="--c:'+t.color+'">'+esc(path2(a))+' · '+(i+1)+' of '+list.length+'</span>'+
+  '<h2>'+esc(a.title)+'</h2>'+(st==='done'?'<p class="due">Done ✓</p>':d.txt?'<p class="due'+(d.late?' late':'')+'">'+esc(d.txt)+' ('+esc(new Date(a.due+'T00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))+')</p>':'')+
+  (st==='locked'?'<p class="lock">Finish “'+esc(prev?prev.title:'')+'” first to unlock this one.</p>':'')+(a.done||st==='locked'?'':pulledCard(a))+
+  '<h3 style="font-size:16px;margin-top:14px">Chunks</h3>'+(a.steps.length?'':'<p class="due">No chunks yet. Add your own or ask AI for ideas.</p>')+'<ul class="steps">'+a.steps.map((s,j)=>'<li><label><input type="checkbox" data-step="'+j+'"'+(s.d?' checked':'')+'><span'+(s.d?' class="d"':'')+'>'+esc(s.t)+(s.m?' <span class="opt">· '+s.m+' min</span>':'')+'</span></label>'+
+    (a.rewardMode!=='small'?'':rewEdit===j?'<form class="addstep" id="rf" data-j="'+j+'" style="margin:0 0 8px"><input name="r" maxlength="80" value="'+esc(s.r)+'" list="bhr" placeholder="Small reward, e.g. 5 min break" aria-label="Small reward"><button>Save</button></form>'
+    :'<span class="rw">'+(s.r?'Reward: <b>'+esc(s.r)+'</b> ':'')+'<button class="link" data-rew="'+j+'">'+(s.r?'Change':'+ Small reward')+'</button></span>')+'</li>').join('')+'</ul>'+
+  '<form class="addstep" id="sf"><input name="s" maxlength="120" placeholder="Add a chunk" aria-label="Add a chunk"><button>Add</button></form>'+
+  aiBox(a)+
+  (a.notes?'<h3 style="font-size:16px;margin:14px 0 6px">Instructions</h3><div class="notes">'+esc(a.notes)+'</div>':'')+
+  rewardBox(a)+
+  '<datalist id="bhr">'+holeIdeas()+'</datalist>'+
+  '<div class="row"><button class="pri" data-a="toggle"'+(st==='locked'?' disabled':'')+'>'+(a.done?'Mark not done':'Mark complete')+'</button><button data-a="edit">Edit</button></div>'+
+  '<div class="row"><button data-a="up"'+(i===0?' disabled':'')+'>Move earlier</button><button data-a="down"'+(i===list.length-1?' disabled':'')+'>Move later</button><button class="danger" data-a="del">Delete</button></div>';
+}
+let rewPick='';
+function rewardBox(a){
+  if(a.rewardMode==='big')return '<div class="big" style="--c:#e0a800"><p class="lockd">Reward style: <b>one big reward</b> · locked in</p><label>My big reward for finishing<input id="bigr" list="bhr" maxlength="120" value="'+esc(a.reward)+'" placeholder="e.g. Pizza night, 30 min of my game"></label></div>';
+  if(a.rewardMode==='small')return '<div class="big" style="--c:#e0a800"><p class="lockd" style="margin:0">Reward style: <b>small rewards along the way</b> · locked in</p><p class="tip" style="margin:4px 0 0">'+(a.steps.length?'Give each chunk above its own small reward.':'Add chunks above, then give each one a small reward.')+'</p></div>';
+  const opt=(k,h,d)=>'<button type="button" class="ropt" data-pick="'+k+'" aria-pressed="'+(rewPick===k)+'"><b>'+h+'</b><span>'+d+'</span></button>';
+  return '<div class="big" style="--c:#e0a800"><b>Choose your reward style</b><p class="tip" style="margin:4px 0 10px">Pick one. Once you lock it in, it can\'t be changed for this assignment.</p><div class="ropts">'+
+    opt('small','Small rewards','A little reward after each chunk')+opt('big','One big reward','Save it all for when the whole assignment is done')+'</div>'+
+    '<div class="row"><button class="pri" data-a="lockrew"'+(rewPick?'':' disabled')+'>'+(rewPick?'Lock in: '+(rewPick==='small'?'small rewards':'one big reward'):'Pick one to lock in')+'</button></div></div>';
+}
+let rewEdit=-1,ai={id:null,st:'idle',chunks:[],tip:'',err:'',file:null},aiCtl=null,sampler=null,canImg=false;
+function aiBox(a){
+  if(!sampler)return '';
+  const mine=ai.id===a.id;
+  if(mine&&ai.st==='loading')return '<div class="ai" aria-busy="true"><b>Reading your assignment…</b><p class="tip">This takes a few seconds.</p><button data-a="aistop">Cancel</button></div>';
+  if(mine&&ai.st==='done')return '<div class="ai"><b>Suggested chunks</b><p class="tip">Untick any you don\'t want.</p><ol>'+ai.chunks.map((c,i)=>'<li><label><input type="checkbox" data-ai="'+i+'"'+(c.on?' checked':'')+'><span>'+esc(c.step)+' <span class="opt">· '+c.minutes+' min</span></span></label></li>').join('')+'</ol>'+(ai.tip?'<p class="tip">'+esc(ai.tip)+'</p>':'')+'<div class="row"><button class="pri" data-a="aiadd">Add these chunks</button><button data-a="aigo">Try again</button><button data-a="aiclear">Dismiss</button></div></div>';
+  return '<div class="ai"><b>Not sure how to start?</b><p class="tip">AI reads the title'+(a.notes?' and instructions':'')+(canImg?' (and a photo of the assignment, if you add one)':'')+' and suggests small chunks.</p>'+
+    (canImg?'<label style="font-weight:400;font-size:14px;margin-top:8px">Photo of the assignment <span class="opt">optional</span><input type="file" id="aiimg" accept="image/*"></label>'+(mine&&ai.file?'<p class="tip">Using: '+esc(ai.file.name)+'</p>':''):'')+
+    (mine&&ai.err?'<p class="due late">'+esc(ai.err)+'</p>':'')+'<div class="row" style="margin-top:8px"><button class="pri" data-a="aigo">Help me chunk this</button></div></div>';
+}
+async function runAI(a){
+  const keep=ai.id===a.id?ai.file:null;
+  ai={id:a.id,st:'loading',chunks:[],tip:'',err:'',file:keep};renderPanel();
+  aiCtl=new AbortController();
+  const th=theme(a.themeId);
+  const prompt='You help a student who has ADHD and/or autism break a school assignment into small, concrete chunks they can finish one at a time.\n\n'+
+   'Assignment title: '+a.title+'\nClass and skill: '+path2(a)+(a.due?'\nDue: '+a.due:'')+(a.notes?'\nInstructions from the teacher or student:\n'+a.notes:'')+
+   ((S.holes||[]).length?'\nThe student is very interested in: '+S.holes.map(h=>h.name).join(', ')+'. If it fits naturally, you may connect the tip or one chunk to one of these interests to make it more engaging. Never require it.':'')+
+   (a.steps.length?'\nChunks the student already has (do not repeat them): '+a.steps.map(s=>s.t).join('; '):'')+
+   (ai.file?'\nA photo of the assignment sheet is attached; read it carefully.':'')+
+   '\n\nRules: 3 to 8 chunks, in order. Each chunk is one clear action that starts with a verb, under 70 characters, plain and literal wording, and takes about 5 to 25 minutes. Make the first chunk very easy to start. Give a realistic minutes estimate for each. Add one short, kind tip (under 140 characters) for staying on track.\n'+
+   'Reply with JSON only, exactly this shape: {"chunks":[{"step":"...","minutes":10}],"tip":"..."}';
+  try{
+    const opts={signal:aiCtl.signal,modelTier:'quick'};
+    if(ai.file&&canImg)opts.images=[ai.file];
+    const v=await sampler.json(prompt,opts);
+    const list=(v&&Array.isArray(v.chunks)?v.chunks:[]).slice(0,10).map(c=>({step:String(c&&c.step||'').trim().slice(0,120),minutes:Math.max(1,Math.min(240,Math.round(+(c&&c.minutes)||15))),on:true})).filter(c=>c.step);
+    if(!list.length)throw {message:'empty'};
+    if(ai.id!==a.id)return;
+    ai.st='done';ai.chunks=list;ai.tip=String(v.tip||'').slice(0,200);
+  }catch(e){
+    if(ai.id!==a.id)return;
+    ai.st='idle';
+    if(e&&e.name==='AbortError'||aiCtl.signal.aborted){ai.err=''}
+    else if(e&&e.code==='not_granted'){sampler=null}
+    else ai.err=e&&e.code==='rate_limited'?'AI is busy right now. Try again in a minute.':'AI couldn\'t make suggestions this time. Try again, or add chunks yourself.';
+  }
+  renderPanel();
+}
+function themePanel(t){
+  const list=tasksOf(t.id),done=list.filter(a=>a.done).length;
+  return '<button class="x" data-a="close" aria-label="Close">×</button><span class="chip" style="--c:'+t.color+'">Skill branch</span><h2>'+esc(t.name)+'</h2>'+
+  '<p>'+done+' of '+list.length+' assignments done on this skill.</p>'+
+  '<form id="rent"><label>Skill name</label><div class="addstep" style="margin-bottom:12px"><input id="tn" maxlength="40" value="'+esc(t.name)+'" aria-label="Skill name"><button>Save name</button></div></form>'+
+  '<label>Part of class<select id="skcls">'+S.classes.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===t.classId?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label>'+
+  '<div class="row"><button class="pri" data-a="addhere">Add an assignment to this skill</button><button data-a="openclass">Open class</button></div>'+
+  '<div class="row"><button class="danger" data-a="deltheme">Delete skill'+(list.length?' and its '+list.length+' assignment'+(list.length>1?'s':''):'')+'</button></div>';
+}
+function classPanel(c){
+  const sk=named(c.id),ct=classTasks(c.id),done=ct.filter(a=>a.done).length;
+  return '<button class="x" data-a="close" aria-label="Close">×</button><span class="chip" style="--c:'+c.color+'">Class branch</span><h2>'+esc(c.name)+'</h2>'+
+  '<p>'+done+' of '+ct.length+' assignments done across '+sk.length+' skill'+(sk.length===1?'':'s')+'.</p>'+
+  '<form id="renc"><label>Class name</label><div class="addstep" style="margin-bottom:12px"><input id="cn" maxlength="40" value="'+esc(c.name)+'" aria-label="Class name"><button>Save name</button></div></form>'+
+  '<div style="font-weight:700;font-size:15px">Colour</div><div class="sw">'+PAL.map(x=>'<button style="--c:'+x+'" data-color="'+x+'" aria-label="Colour" aria-pressed="'+(x===c.color)+'"></button>').join('')+'</div>'+
+  '<div style="font-weight:700;font-size:15px">Skills</div><div class="sklist">'+(sk.length?sk.map(t=>{const l=tasksOf(t.id);return '<button data-skill="'+esc(t.id)+'"><span>'+esc(t.name)+'</span><span class="opt">'+l.filter(a=>a.done).length+'/'+l.length+'</span></button>'}).join(''):'<p class="tip">No skills yet.</p>')+'</div>'+
+  '<form class="addstep" id="kf"><input name="k" maxlength="40" placeholder="New skill, e.g. Fractions" aria-label="New skill name"><button>Add skill</button></form>'+
+  '<div class="row"><button data-a="addclass" class="pri">Add an assignment to this class</button></div>'+
+  '<div class="row"><button class="danger" data-a="delclass">Delete class'+(sk.length||ct.length?', its skills and '+ct.length+' assignment'+(ct.length===1?'':'s'):'')+'</button></div>';
+}
+let holeEdit=null,pulledOpen=false,pulledHole=null;
+const WHERE=['','On my phone or tablet','On the computer','On TV','In my head (thinking about it)','Somewhere else'];
+const holeIdeas=()=>(S.holes||[]).filter(h=>h.reward).map(h=>'<option value="'+esc(h.name)+'"></option>').join('');
+function holesPrompt(){
+  if((S.holes||[]).length||S.set.holesSkip)return '';
+  return '<div class="holecard"><span class="chip" style="--c:#a78bfa">Recommended</span><h3 style="font-size:20px;margin:2px 0 6px">Map your Attentional Black Holes</h3><p class="tip" style="margin:0">What are the things you find SO interesting they pull you away from work? A game, a show, a topic you love? Writing them down helps you plan for them, and they make great rewards.</p><div class="row"><button class="pri" data-a="holes">Add my Attentional Black Holes</button><button data-a="holeskip">Not now</button></div></div>';
+}
+function holesPanel(){
+  const e=holeEdit&&(S.holes||[]).find(h=>h.id===holeEdit);
+  return '<button class="x" data-a="close" aria-label="Close">×</button><span class="chip" style="--c:#a78bfa">Optional · recommended</span><h2>My Attentional Black Holes</h2>'+
+  '<p class="tip">These are things you find really, really interesting that can pull you away from work, like a favorite game, show, topic, or hobby. They aren\'t bad! Knowing them helps you plan ahead, and they can be great rewards.</p>'+
+  (S.holes.length?'<ul class="holes">'+S.holes.map(h=>'<li><b>'+esc(h.name)+'</b>'+(h.reward?' <span class="opt">· also a reward</span>':'')+(h.where?'<div class="tip">'+esc(h.where)+'</div>':'')+(h.plan?'<div style="font-size:15px;margin-top:4px">My plan: '+esc(h.plan)+'</div>':'')+'<div class="tip">Pulled me off track '+h.pulls+' time'+(h.pulls===1?'':'s')+'</div><div class="row"><button data-hole-edit="'+esc(h.id)+'">Edit</button><button class="danger" data-hole-del="'+esc(h.id)+'">Remove</button></div></li>').join('')+'</ul>':'')+
+  (S.holes.length>=12&&!e?'<p class="tip">That\'s the most you can add (12).</p>':
+  '<form id="hf" style="margin-top:12px"><h3 style="font-size:18px;margin-bottom:10px">'+(e?'Edit attentional black hole':'Add an attentional black hole')+'</h3>'+
+  '<label>What pulls you in?<input name="name" required maxlength="40" value="'+esc(e?e.name:'')+'" placeholder="e.g. Minecraft, trains, drawing, a YouTube channel"></label>'+
+  '<label>Where does it usually happen? <span class="opt">optional</span><select name="where">'+WHERE.map(w=>'<option value="'+esc(w)+'"'+(e&&e.where===w?' selected':'')+'>'+(w||'Choose one')+'</option>').join('')+'</select></label>'+
+  '<label>My plan when it pulls me <span class="opt">optional</span><textarea name="plan" rows="2" maxlength="200" placeholder="e.g. Put my phone in the kitchen until chunk 2 is done">'+esc(e?e.plan:'')+'</textarea></label>'+
+  '<label class="tog"><input type="checkbox" name="reward"'+(!e||e.reward?' checked':'')+'> I can use this as a reward</label>'+
+  '<div class="row"><button class="pri">'+(e?'Save':'Add')+'</button>'+(e?'<button type="button" data-a="holecancel">Cancel</button>':'')+'</div></form>');
+}
+function pulledCard(a){
+  if(!pulledOpen)return '<div class="row"><button class="holebtn" data-a="pulled">I got pulled off track</button></div>';
+  const next=a.steps.find(z=>!z.d);
+  if(pulledHole){const h=S.holes.find(x=>x.id===pulledHole);
+    return '<div class="holecard"><b>That\'s okay. It happens to everyone.</b>'+(h&&h.plan?'<p style="margin:8px 0 0">Your plan for <b>'+esc(h.name)+'</b>: '+esc(h.plan)+'</p>':h?'<p class="tip">Tip: add a plan for '+esc(h.name)+' in Attentional Black Holes so it\'s ready next time.</p>':'')+
+    '<p style="margin:8px 0 0">'+(next?'Next chunk: <b>'+esc(next.t)+'</b>'+(next.m?' ('+next.m+' min)':''):'Pick one small thing to do next.')+'</p>'+(h&&h.reward?'<p class="tip">You can enjoy '+esc(h.name)+' as a reward after this.</p>':'')+'<div class="row"><button class="pri" data-a="backtowork">I\'m back</button></div></div>';}
+  return '<div class="holecard"><b>What pulled you away?</b><p class="tip" style="margin:4px 0 0">No judgement. Noticing it is a skill.</p><div class="pullgrid">'+S.holes.map(h=>'<button data-pull="'+esc(h.id)+'">'+esc(h.name)+'</button>').join('')+'<button data-pull="other">Something else</button></div>'+(S.holes.length?'':'<p class="tip">Add your attentional black holes to get a plan for each one.</p>')+'<div class="row" style="margin-top:4px"><button data-a="pulledclose">Never mind</button></div></div>';
+}
+/* ---------- printing ---------- */
+const PRINTPAL={'#38bdf8':'#0369a1','#fb923c':'#c2410c','#a78bfa':'#6d28d9','#2dd4bf':'#0f766e','#f472b6':'#be185d','#4ade80':'#15803d','#facc15':'#a16207','#818cf8':'#4338ca'};
+const PVARS={'--bark':'#dfe4ea','--barkd':'#aeb7c3','--barkl':'#f1f4f7','--ground':'#ffffff','--ground2':'#ffffff','--line':'#c3cad4','--card':'#ffffff','--lockfill':'#f3f4f6','--muted':'#6b7280','--ink':'#111827','--sky2':'#ffffff','--late':'#c81e3a','--prink':'#ffffff','--pri':'#0369a1'};
+let printing=false,jspdfP=null;
+function printSVG(){
+  const keep=sel;sel=null;renderTree();
+  const el=$('#tree'),W=+el.getAttribute('width'),H=+el.getAttribute('height');let m=el.innerHTML;
+  sel=keep;renderTree();
+  m=m.replace(/var\((--[a-z0-9]+)\)/g,(x,k)=>PVARS[k]||'#111827');
+  for(const k in PRINTPAL)m=m.split(k).join(PRINTPAL[k]);
+  m=m.replace(/ filter="url\(#gl\)"/g,'').replace(/fill="#9fd8ff"/g,'fill="none"').replace(/fill="url\(#aura\)"/g,'fill="none"');
+  [['#03101c','#ffffff'],['#081124','#ffffff'],['#0a1630','#ffffff'],['#bfe6ff','#111827'],['#c4b5fd','#5b21b6'],['#05070d','#ffffff']].forEach(([a,b])=>{m=m.split(a).join(b)});
+  m=m.replace(/Rajdhani,sans-serif|Rajdhani/g,'Arial');
+  return {W,H,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><style>text{font-family:Arial,Helvetica,sans-serif}.lbl text,.pill text{paint-order:stroke}.lbl text{stroke:#fff;stroke-width:4px;stroke-linejoin:round}</style><rect width="100%" height="100%" fill="#ffffff"/>'+m+'</svg>'};
+}
+function svgToPng(svg,W,H){return new Promise((res,rej)=>{const sc=Math.min(2,4000/Math.max(W,H)),img=new Image();
+  img.onload=()=>{const c=document.createElement('canvas');c.width=Math.round(W*sc);c.height=Math.round(H*sc);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);try{res(c.toDataURL('image/png'))}catch(e){rej(e)}};
+  img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
+function loadJsPDF(){
+  if(window.jspdf)return Promise.resolve(window.jspdf.jsPDF);
+  if(!jspdfP)jspdfP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=()=>window.jspdf?res(window.jspdf.jsPDF):rej(new Error('jspdf'));sc.onerror=()=>{jspdfP=null;rej(new Error('load'))};document.head.appendChild(sc)});
+  return jspdfP;
+}
+async function makePDF(){
+  const jsPDF=await loadJsPDF(),{W,H,svg}=printSVG(),png=await svgToPng(svg,W,H);
+  const T=v=>String(v||'').replace(/[^\x20-\x7E -ÿ–—‘’“”…›]/g,'').trim();
+  const doc=new jsPDF({unit:'pt',format:'letter',orientation:W>H*1.1?'landscape':'portrait'}),M=40;
+  let pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight(),y=0;
+  const done=S.tasks.filter(t=>t.done).length,lv=Math.floor(done/3)+1,today=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  const who=T(S.name)||(mode==='parent'?'Student':'My');
+  const head=t=>{doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor('#111827');doc.text(t,M,M+14);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor('#4b5563');doc.text('Printed '+today+'  ·  Level '+lv+'  ·  '+done+' of '+S.tasks.length+' quests cleared',M,M+30);doc.setDrawColor('#111827');doc.setLineWidth(1);doc.line(M,M+38,pw-M,M+38);y=M+62};
+  head('ExecuTree – '+(who==='My'?'My tree':who+(who.endsWith('s')?'’':'’s')+' tree'));
+  {const top=M+50,aw=pw-2*M,ah=ph-top-M,k=Math.min(aw/W,ah/H),w=W*k,h=H*k;doc.addImage(png,'PNG',M+(aw-w)/2,top,w,h)}
+  doc.addPage('letter','portrait');pw=doc.internal.pageSize.getWidth();ph=doc.internal.pageSize.getHeight();head('Quest checklist');
+  const need=h=>{if(y+h>ph-M-10){doc.addPage('letter','portrait');y=M+10}};
+  const box=(x,yy,s,on)=>{doc.setDrawColor('#111827');doc.setLineWidth(1);doc.rect(x,yy-s+1.5,s,s);if(on){doc.setLineWidth(1.6);doc.line(x+2,yy-s/2+1.5,x+s/2-1,yy-1);doc.line(x+s/2-1,yy-1,x+s-1.5,yy-s+3)}};
+  const fmt=d=>new Date(d+'T00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  if(!S.classes.length){doc.setFontSize(12);doc.text('No assignments yet.',M,y)}
+  S.classes.forEach(c=>{
+    const col=PRINTPAL[c.color]||c.color,ct=classTasks(c.id);need(46);
+    doc.setFillColor(col);doc.rect(M,y-11,6,14,'F');doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(col);doc.text(T(c.name)+'  ('+ct.filter(a=>a.done).length+'/'+ct.length+')',M+12,y);y+=22;
+    skillsOf(c.id).forEach(t=>{
+      const list=tasksOf(t.id);if(t.general&&!list.length)return;if(!t.general){need(34);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor('#374151');doc.text(T(t.name),M+8,y);y+=17}else need(20);
+      if(!list.length){doc.setFont('helvetica','italic');doc.setFontSize(10);doc.text('No assignments yet',M+26,y);y+=16}
+      list.forEach((a,i)=>{
+        const st=stateOf(a),lines=doc.splitTextToSize((i+1)+'. '+T(a.title),pw-2*M-170);need(lines.length*14+6);
+        box(M+8,y,11,a.done);doc.setFont('helvetica',a.done?'normal':'bold');doc.setFontSize(11);doc.setTextColor(a.done?'#6b7280':'#111827');doc.text(lines,M+26,y);
+        doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(st==='locked'?'#6b7280':dueInfo(a.due).late&&!a.done?'#c81e3a':'#374151');
+        doc.text(a.done?'Done':st==='locked'?'Locked':a.due?'Due '+fmt(a.due):'',pw-M,y,{align:'right'});y+=lines.length*14+2;
+        a.steps.forEach(z=>{const l2=doc.splitTextToSize(T(z.t)+(z.m?' ('+z.m+' min)':'')+(a.rewardMode==='small'&&z.r?'  –  reward: '+T(z.r):''),pw-2*M-70);need(l2.length*12+3);box(M+30,y,9,z.d);doc.setFontSize(10);doc.setTextColor(z.d?'#6b7280':'#1f2937');doc.text(l2,M+46,y);y+=l2.length*12+2});
+        if(a.rewardMode==='big'&&a.reward){need(14);doc.setFont('helvetica','italic');doc.setFontSize(10);doc.setTextColor('#92400e');doc.text('Big reward: '+T(a.reward),M+30,y);doc.setFont('helvetica','normal');y+=14}
+        y+=6;
+      });
+      y+=4;
+    });
+    y+=6;
+  });
+  const section=t=>{need(40);y+=6;doc.setDrawColor('#d1d5db');doc.setLineWidth(.8);doc.line(M,y-12,pw-M,y-12);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor('#111827');doc.text(t,M,y+4);y+=24};
+  if(FAM.length){section('Family rewards');FAM.forEach(it=>{const f=famInfo(it),l=doc.splitTextToSize(T(it.text)+(it.from?' (from '+T(it.from)+')':''),pw-2*M-40);need(l.length*14+18);box(M+8,y,11,f.times>0);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor('#111827');doc.text(l,M+26,y);y+=l.length*14;doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor('#374151');doc.text(T(f.txt),M+26,y);y+=18})}
+  if((S.badges||[]).length){section('Badges earned');const names=S.badges.map(b=>badgeInfo(b.n).name+' ('+b.n+')');doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor('#111827');const l=doc.splitTextToSize(names.join('  \u00b7  '),pw-2*M-10);need(l.length*14);doc.text(l,M+8,y);y+=l.length*14+6}
+  if(mode==='student'&&(S.holes||[]).length){section('My Attentional Black Holes');S.holes.forEach(h=>{need(30);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor('#4c1d95');doc.text(T(h.name)+(h.reward?'  (also a reward)':''),M+8,y);y+=14;if(h.plan){const l=doc.splitTextToSize('My plan: '+T(h.plan),pw-2*M-30);need(l.length*12);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor('#1f2937');doc.text(l,M+20,y);y+=l.length*12}y+=8})}
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);const w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight();doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor('#6b7280');doc.text('ExecuTree  ·  page '+i+' of '+n,w/2,h-20,{align:'center'})}
+  const slug=(T(S.name)||'tree').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'tree';
+  return {doc,filename:'ExecuTree-'+slug+'-'+new Date().toISOString().slice(0,10)+'.pdf'};
+}
+async function printTree(){
+  if(printing)return;if(!S.tasks.length&&!S.classes.length){toast('Add an assignment first, then print your tree.');return}
+  printing=true;const b=$('#printbtn');if(b){b.disabled=true;b.textContent='Making PDF…'}toast('Making your printable tree…');
+  try{
+    const {doc,filename}=await makePDF();
+    const dl=window.claude&&claude.use?await claude.use('downloads'):null;
+    if(dl){try{await dl.save({filename,data:doc.output('blob')});toast('PDF saved. Open it and print.')}
+      catch(e){const c=e&&e.code;toast(c==='declined'?'Download cancelled':c==='host_unavailable'?'This app can\'t save files here. Open ExecuTree in a browser or on a computer to print.':c==='rate_limited'?'One moment, then try again.':'Couldn\'t save the PDF. Try again.')}}
+    else{doc.save(filename);toast('PDF downloaded. Open it and print.')}
+  }catch(e){toast('Couldn\'t make the PDF. Check your internet connection and try again.')}
+  finally{printing=false;if(b){b.disabled=false;b.textContent='Print tree'}}
+}
+function namesPanel(){
+  return '<button class="x" data-a="close" aria-label="Close">×</button><h2>Class and skill names</h2><p class="tip">Change any name, then press Save names. For example, change “Science fair” to “Science class”.</p>'+
+  (S.classes.length?'<form id="nf">'+S.classes.map(c=>'<div class="namegrp"><label>Class<input data-cid="'+esc(c.id)+'" maxlength="40" value="'+esc(c.name)+'"></label>'+named(c.id).map(t=>'<label class="sk">Skill<input data-sid="'+esc(t.id)+'" maxlength="40" value="'+esc(t.name)+'"></label>').join('')+'</div>').join('')+
+  '<div class="row"><button class="pri">Save names</button><button type="button" data-a="close">Cancel</button></div></form>':'<p>No classes yet. Add an assignment first.</p>');
+}
+/* ---------- ambient music (made live in the browser) ---------- */
+const M=window.__xtM={ctx:null,ir:null,noise:null,bus:null,timer:null,track:null,step:0,next:0,live:[],E:null};
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+const P6=[[45,52,57,60,64],[41,48,53,57,60],[43,50,55,59,62],[40,47,52,55,59]];
+const CL=[[38,45,50,51],[36,43,48,49],[34,41,46,52],[33,40,45,46]],P4=[[41,44,48,51],[37,41,44,48],[39,43,46,49],[36,40,43,46]],P5=[[48,51,55,58],[44,48,51,55],[46,50,53,56],[43,47,50,53]];
+const P1=[[50,53,57,60],[46,50,53,57],[48,52,55,59],[45,48,52,55]],P2=[[45,48,52,55],[41,45,48,52],[48,52,55,59],[43,47,50,55]],P3=[[38,45,50,53,57],[34,41,46,50,53],[36,43,48,52,55],[33,40,45,48,52]];
+const TRACKS=[
+ {id:'rain',name:'Neon Rain',desc:'Soft synth pads, a slow arpeggio and rain on the window, over a laid-back beat.',bpm:68,setup:E=>E.noise(.03,1200,7000),
+  step:(s,t,d,E)=>{const i=s%16,ch=P1[Math.floor(s/32)%4];if(s%32===0)E.pad(ch,t,d*32,.03,900);if(i%2===0){const q=[0,1,2,3,2,1,0,2];E.pluck('triangle',ch[q[(i/2)%8]]+12,t,d*1.6,.04,2200)}if(i===0||i===8)E.bass(ch[0]-12,t,d*6,.1);if(i===0||i===10)E.kick808(t,.14,.5);if(i===8)E.clap(t,.03);if(i%2===0)E.hat(t+(i%4===2?d*.15:0),.005)}},
+ {id:'drive',gain:1.5,name:'Night Drive',desc:'A gentle pulsing bassline under city lights.',bpm:86,setup:E=>E.noise(.012,2000,8000),
+  step:(s,t,d,E)=>{const i=s%16,ch=P2[Math.floor(s/32)%4];if(s%32===0)E.pad(ch,t,d*32,.022,700);if(i%2===0)E.bass(ch[0]-12,t,d*1.5,i===0?.08:.055,'sawtooth',380);const q=[0,2,1,3];E.pluck('square',ch[q[i%4]]+24,t,d*.9,.012,1700);if(i%4===2)E.hat(t,.01);if(i===0||i===8)E.kick(t,.08)}},
+ {id:'data',name:'Data Stream',desc:'Sparse digital blips over a low hum, with a light, glitchy beat.',bpm:76,setup:E=>{E.drone([38,45],.022);E.noise(.008,3000,9000)},
+  step:(s,t,d,E)=>{const pent=[74,76,79,81,84,86];if(s%2===0&&Math.random()<.22)E.pluck('sine',pent[Math.floor(Math.random()*6)],t,d*1.2,.035,4000);if(s%64===0)E.pad([50,57,62],t,d*48,.018,800);const i=s%16;if(i===0||i===7)E.kick808(t,.13,.5);if(i===8)E.clap(t,.025);if(Math.random()<.45)E.hat(t,.004)}},
+ {id:'focus',gain:.6,name:'Deep Focus',desc:'Slow, steady drones over a very soft, slow beat. Best for hard concentration.',bpm:60,setup:E=>E.noise(.05,40,450),
+  step:(s,t,d,E)=>{if(s%64===0)E.pad(P3[Math.floor(s/64)%4],t,d*72,.045,650,6);const i=s%16;if(i===0)E.kick808(t,.12,1.2);if(i===8)E.clap(t,.02);if(i%4===0)E.hat(t,.003)}},
+ {id:'3am',gain:.6,group:'Dark focus',name:'3AM Build',desc:'Dark ambient with a slow, heavy beat: deep drones, uneasy pads and a soft digital hum.',bpm:60,setup:E=>{E.hum(.022);E.noise(.01,200,2500)},
+  step:(s,t,d,E)=>{if(s%64===0)E.pad(CL[Math.floor(s/64)%4],t,d*72,.032,520,6);if(s%32===0)E.sub(38,t,d*30,.09);if(s%8===4&&Math.random()<.15)E.pluck('square',[86,89,93][Math.floor(Math.random()*3)],t,d*.5,.008,3000);const i=s%16;if(i===0)E.kick808(t,.2,1.1);if(i===11&&Math.random()<.5)E.kick808(t,.09,.6);if(i===8)E.clap(t,.04);if(i%2===0)E.hat(t,i%4===2?.007:.004);if(i===14&&Math.random()<.3)E.hat(t,.005)}},
+ {id:'lockin',gain:.55,group:'Dark focus',name:'Lock In',desc:'Soft dark beats to code to: deep 808s, a quiet clap and a muted bell pattern.',bpm:78,setup:E=>E.noise(.008,1500,6000),
+  step:(s,t,d,E)=>{const i=s%16,ch=P4[Math.floor(s/32)%4];if(s%32===0)E.pad(ch,t,d*32,.02,600);if(i===0||i===10){E.kick808(t,.22);E.sub(ch[0],t,d*(i===0?9:5),.08,i===10?ch[0]-2:null)}if(i===8)E.clap(t,.05);if(i%2===0)E.hat(t+(i%4===2?d*.12:0),.008);
+    if(s%64<32&&[0,3,6,10,12].includes(i))E.bell([77,80,82,84,80][[0,3,6,10,12].indexOf(i)],t,.016)}},
+ {id:'shift',gain:.7,group:'Dark focus',name:'Night Shift',desc:'Pulsing pads over a low sub with a steady, soft beat. Like a city at night.',bpm:72,setup:E=>{E.hum(.012);E.noise(.01,800,5000)},
+  step:(s,t,d,E)=>{const i=s%16,ch=P5[Math.floor(s/32)%4];if(s%32===0)E.pad(ch,t,d*32,.03,700,2.5,72/60);if(i%4===0)E.sub(ch[0]-12,t,d*3,.07);if(i===0||i===10)E.kick808(t,.16,.7);if(i===8)E.clap(t,.035);if(i%2===0)E.hat(t+(i%4===2?d*.1:0),.006);if(i%2===0&&Math.random()<.35)E.pluck('triangle',ch[Math.floor(Math.random()*4)]+12,t,d*1.4,.018,1800)}},
+ {id:'flow',gain:.85,group:'Dark focus',name:'2AM Flow',desc:'Slowly shifting dark pads, a calm heartbeat beat and distant metallic pings.',bpm:64,setup:E=>{E.drone([45,52],.014);E.noise(.012,300,3000)},
+  step:(s,t,d,E)=>{const i=s%16;if(s%64===0)E.pad(P6[Math.floor(s/64)%4],t,d*72,.03,550,5);if(i===0){E.sub(33,t,d*2.5,.1);E.kick808(t,.13,.7)}if(i===3)E.sub(33,t,d*2,.055);if(i===8)E.clap(t,.03);if(i%2===0)E.hat(t,.004);if(i===8&&Math.random()<.4)E.metal(t,.03);if(s%32===20&&Math.random()<.5)E.pluck('sine',[81,84,88][Math.floor(Math.random()*3)],t,d*6,.012,5000)}}
+];
+function mctx(){
+  if(M.ctx)return M.ctx;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;const c=new AC();M.ctx=c;
+  const len=c.sampleRate*3,ir=c.createBuffer(2,len,c.sampleRate);for(let ch=0;ch<2;ch++){const dd=ir.getChannelData(ch);for(let i=0;i<len;i++)dd[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.5)}M.ir=ir;
+  const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;M.noise=nb;return c;
+}
+function mkEnv(c,bus){
+  const rev=c.createConvolver();rev.buffer=M.ir;const rg=c.createGain();rg.gain.value=.55;rev.connect(rg);rg.connect(bus);
+  const dl=c.createDelay(2);dl.delayTime.value=.42;const fb=c.createGain();fb.gain.value=.33;const df=c.createBiquadFilter();df.type='lowpass';df.frequency.value=2400;dl.connect(df);df.connect(fb);fb.connect(dl);df.connect(bus);df.connect(rev);
+  const env=(g,t,v,a,dur)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+dur)};
+  return {
+    pad(notes,t,dur,vol,cut,att=2.5,pump=0){const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=cut;const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.setValueAtTime(vol,t+Math.max(att,dur-3));g.gain.linearRampToValueAtTime(0,t+dur+1);if(pump){const pg=c.createGain();pg.gain.value=.6;const po=c.createOscillator(),pd=c.createGain();po.frequency.value=pump;pd.gain.value=.4;po.connect(pd);pd.connect(pg.gain);f.connect(pg);pg.connect(g);po.start(t);po.stop(t+dur+1.2)}else f.connect(g);g.connect(bus);g.connect(rev);
+      notes.forEach(n=>[-7,7].forEach(dt=>{const o=c.createOscillator();o.type='sawtooth';o.frequency.value=mtof(n);o.detune.value=dt;o.connect(f);o.start(t);o.stop(t+dur+1.2)}));
+      const l=c.createOscillator(),lg=c.createGain();l.frequency.value=.07;lg.gain.value=cut*.35;l.connect(lg);lg.connect(f.frequency);l.start(t);l.stop(t+dur+1.2)},
+    pluck(type,n,t,dur,vol,cut){const o=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain();o.type=type;o.frequency.value=mtof(n);f.type='lowpass';f.frequency.value=cut;env(g,t,vol,.01,dur);o.connect(f);f.connect(g);g.connect(bus);g.connect(rev);g.connect(dl);o.start(t);o.stop(t+dur+.05)},
+    bass(n,t,dur,vol,type='sine',cut=600){const o=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain();o.type=type;o.frequency.value=mtof(n);f.type='lowpass';f.frequency.value=cut;env(g,t,vol,.02,dur);o.connect(f);f.connect(g);g.connect(bus);o.start(t);o.stop(t+dur+.05)},
+    kick(t,vol){const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(42,t+.25);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.35);o.connect(g);g.connect(bus);o.start(t);o.stop(t+.4)},
+    hat(t,vol){const sr=c.createBufferSource();sr.buffer=M.noise;const f=c.createBiquadFilter();f.type='highpass';f.frequency.value=7000;const g=c.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.06);sr.connect(f);f.connect(g);g.connect(bus);sr.start(t,Math.random());sr.stop(t+.08)},
+    noise(vol,lo,hi){const sr=c.createBufferSource();sr.buffer=M.noise;sr.loop=true;const a=c.createBiquadFilter();a.type='highpass';a.frequency.value=lo;const b=c.createBiquadFilter();b.type='lowpass';b.frequency.value=hi;const g=c.createGain();g.gain.value=vol;sr.connect(a);a.connect(b);b.connect(g);g.connect(bus);sr.start();M.live.push(sr)},
+    kick808(t,vol,dur=.8){const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(90,t);o.frequency.exponentialRampToValueAtTime(38,t+.12);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(bus);o.start(t);o.stop(t+dur+.05)},
+    clap(t,vol){const sr=c.createBufferSource();sr.buffer=M.noise;const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=1600;f.Q.value=.8;const g=c.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);sr.connect(f);f.connect(g);g.connect(bus);g.connect(rev);sr.start(t,Math.random());sr.stop(t+.2)},
+    bell(n,t,vol){const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=mtof(n)*1.2;f.Q.value=2;const g=c.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.35);f.connect(g);g.connect(bus);g.connect(rev);g.connect(dl);[1,1.48].forEach(k=>{const o=c.createOscillator();o.type='square';o.frequency.value=mtof(n)*k;o.connect(f);o.start(t);o.stop(t+.4)})},
+    sub(n,t,dur,vol,to=null){const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(mtof(n),t);if(to!=null)o.frequency.exponentialRampToValueAtTime(mtof(to),t+dur*.6);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.03);g.gain.setValueAtTime(vol,t+dur*.8);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(bus);o.start(t);o.stop(t+dur+.05)},
+    hum(vol){const o=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain();o.type='sawtooth';o.frequency.value=55;f.type='lowpass';f.frequency.value=180;g.gain.value=vol;o.connect(f);f.connect(g);g.connect(bus);o.start();const l=c.createOscillator(),lg=c.createGain();l.frequency.value=.13;lg.gain.value=vol*.5;l.connect(lg);lg.connect(g.gain);l.start();M.live.push(o,l)},
+    metal(t,vol){const sr=c.createBufferSource();sr.buffer=M.noise;const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=2600+Math.random()*1400;f.Q.value=14;const g=c.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.3);sr.connect(f);f.connect(g);g.connect(rev);g.connect(dl);sr.start(t,Math.random());sr.stop(t+.32)},
+    drone(notes,vol){notes.forEach(n=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=mtof(n);g.gain.value=vol;o.connect(g);g.connect(bus);g.connect(rev);o.start();M.live.push(o)})}
+  };
+}
+const mgain=()=>Math.pow((S.set.mvol==null?40:S.set.mvol)/100,1.5)*2.2*(M.track&&M.track.gain||1);
+function mtick(){const c=M.ctx,T=M.track;if(!c||!T)return;const d=60/T.bpm/4;while(M.next<c.currentTime+1.2){T.step(M.step,M.next,d,M.E);M.step++;M.next+=d}}
+function musicStop(){
+  if(!M.track)return;clearInterval(M.timer);M.timer=null;M.track=null;const c=M.ctx,b=M.bus,live=M.live;M.live=[];M.bus=null;
+  if(c&&b){b.gain.cancelScheduledValues(c.currentTime);b.gain.setTargetAtTime(0,c.currentTime,.3);setTimeout(()=>{live.forEach(n=>{try{n.stop()}catch(e){}});try{b.disconnect()}catch(e){}},1600)}
+  musicUI();
+}
+function musicStart(id){
+  const T=TRACKS.find(x=>x.id===id);if(!T)return;musicStop();const c=mctx();if(!c){toast('Music isn\'t supported in this browser');return}
+  const go=()=>{const b=c.createGain();b.gain.value=0;if(!M.lim){M.lim=c.createDynamicsCompressor();M.lim.threshold.value=-10;M.lim.ratio.value=12;M.lim.attack.value=.003;M.lim.release.value=.25;M.lim.connect(c.destination)}b.connect(M.lim);M.track=T;b.gain.setTargetAtTime(mgain(),c.currentTime,.8);M.bus=b;M.E=mkEnv(c,b);M.step=0;M.next=c.currentTime+.15;T.setup(M.E);mtick();M.timer=setInterval(mtick,100);musicUI()};
+  if(c.state==='suspended')c.resume().then(go,()=>toast('Tap play again to start the music'));else go();
+  if(S.set.mtrack!==id){S.set.mtrack=id;save()}
+}
+function musicUI(){const b=$('#musicbtn');if(b){b.textContent=M.track?'♪ '+M.track.name:'♪ Music';b.classList.toggle('on',!!M.track)}if(sel&&sel.kind==='music')renderPanel()}
+function musicPanel(){
+  const v=S.set.mvol==null?40:S.set.mvol;
+  return '<button class="x" data-a="close" aria-label="Close">×</button><span class="chip" style="--c:#22d3ee">Background music</span><h2>Ambient soundscapes</h2><p class="tip">Calm cyberpunk music made live in your browser. No words and no sudden sounds. Tap a track to play it, and tap it again to stop.</p>'+
+  TRACKS.map((t,i)=>{const on=M.track&&M.track.id===t.id;return (i===0?'<h3 style="font-size:17px;margin:6px 0 8px">Calm cyberpunk</h3>':t.group&&t.group!==(TRACKS[i-1].group||'')?'<h3 style="font-size:17px;margin:14px 0 8px">'+t.group+' <span class="opt" style="font-size:13px;font-weight:400">· inspired by your picks</span></h3>':'')+'<button class="trk" data-track="'+t.id+'" aria-pressed="'+!!on+'"><b>'+t.name+'</b><span>'+t.desc+'</span><span class="st">'+(on?'■ Playing. Tap to stop':'▶ Play')+'</span></button>'}).join('')+
+  '<label>Volume<input type="range" id="mvol" min="0" max="100" value="'+v+'"></label>'+
+  (M.track?'<div class="row" style="margin-top:0"><button data-a="mstop">Stop music</button></div>':'')+
+  '<p class="tip">Tip: keep it quiet, just loud enough to cover other noise. Headphones help. The music stops when you close ExecuTree.</p>';
+}
+/* ---------- achievement badges: one for every 3 finished assignments ---------- */
+const BADGES=[['Spark Initiate','spark'],['Branch Runner','branch'],['Circuit Breaker','bolt'],['Night Coder','moon'],['Deep Diver','wave'],['Tree Warden','shield'],['Signal Master','signal'],['Neon Sage','star'],['Core Architect','gem'],['Legend of the Grove','tree']];
+function badgeInfo(n){const i=n/3-1;if(i<BADGES.length)return {n,name:BADGES[i][0],icon:BADGES[i][1],c:PAL[i%8]};return {n,name:'Grove Legend '+(i-BADGES.length+2),icon:'tree',c:PAL[i%8]}}
+const hexPts=r=>{const p=[];for(let i=0;i<6;i++){const a=(i*60-90)*Math.PI/180;p.push((Math.cos(a)*r).toFixed(1)+','+(Math.sin(a)*r).toFixed(1))}return p.join(' ')};
+const BICON={spark:'<path d="M0 -14L3 -3L14 0L3 3L0 14L-3 3L-14 0L-3 -3Z" fill="#fff"/>',branch:'<path d="M0 13V-12M0 0L-9 -9M0 6L9 -3" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',bolt:'<path d="M3 -14L-8 2H0L-3 14L8 -2H0Z" fill="#fff"/>',moon:'<path d="M5 -12A12 12 0 1 0 5 12A9 9 0 1 1 5 -12Z" fill="#fff"/>',wave:'<path d="M-13 -4Q-6.5 -12 0 -4T13 -4M-13 5Q-6.5 -3 0 5T13 5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',shield:'<path d="M0 -13L11 -8V1Q11 9 0 14Q-11 9 -11 1V-8Z" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M-5 0l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',signal:'<circle cy="8" r="2.5" fill="#fff"/><path d="M-6 3A8 8 0 0 1 6 3M-11 -2A15 15 0 0 1 11 -2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',star:'<path d="M0 -14L4 -4.5L14 -4L6 2.5L9 13L0 7L-9 13L-6 2.5L-14 -4L-4 -4.5Z" fill="#fff"/>',gem:'<path d="M-11 -4L-5 -11H5L11 -4L0 13Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M-11 -4H11M-5 -11L0 13L5 -11" fill="none" stroke="#fff" stroke-width="1.4"/>',tree:'<path d="M0 -14L10 0H5L12 9H-12L-5 0H-10Z" fill="#fff"/><rect x="-2" y="9" width="4" height="5" fill="#fff"/>'};
+function badgeSVG(b,sz,locked){const c=locked?'#3a4a6b':b.c;return '<svg viewBox="-40 -40 80 80" width="'+sz+'" height="'+sz+'" role="img" aria-label="'+esc(b.name+(locked?', locked':''))+'"><polygon points="'+hexPts(37)+'" fill="'+c+'" opacity="'+(locked?.35:.28)+'"/><polygon points="'+hexPts(31)+'" fill="#081124" stroke="'+c+'" stroke-width="3"/><polygon points="'+hexPts(24)+'" fill="none" stroke="'+c+'" stroke-opacity=".45"/><g transform="translate(0 -3)" opacity="'+(locked?.45:1)+'">'+(locked?'<rect x="-7" y="-2" width="14" height="11" rx="2" fill="#c3cad4"/><path d="M-4.5 -2v-4a4.5 4.5 0 0 1 9 0v4" fill="none" stroke="#c3cad4" stroke-width="2.5"/>':BICON[b.icon])+'</g><text y="25" text-anchor="middle" font-family="Rajdhani,Arial,sans-serif" font-weight="700" font-size="11" fill="'+(locked?'#8196bd':c)+'">'+b.n+'</text></svg>'}
+function awardBadges(){S.badges=S.badges||[];const exs=new Set(S.themes.filter(t=>{const c=klass(t.classId);return c&&c.ex}).map(t=>t.id)),done=S.tasks.filter(t=>t.done&&!exs.has(t.themeId)).length,have=new Set(S.badges.map(b=>b.n)),nw=[];for(let n=3;n<=done;n+=3)if(!have.has(n)){S.badges.push({n,at:new Date().toISOString().slice(0,10)});nw.push(n)}S.badges.sort((a,b)=>a.n-b.n);return nw}
+function showBadge(nw){const b=badgeInfo(nw[nw.length-1]);$('#bsvg').innerHTML=badgeSVG(b,132,false);$('#bpt').textContent=b.name;$('#bpd').textContent='You finished '+b.n+' assignments'+(nw.length>1?' and unlocked '+nw.length+' badges at once':'')+'. You\'re now level '+(b.n/3+1)+'!';$('#bpop').hidden=false;$('#bclose').focus()}
+function hideBadge(){$('#bpop').hidden=true}
+function badgesPanel(){
+  const list=(S.badges||[]).slice().sort((a,b)=>a.n-b.n),done=S.tasks.filter(t=>t.done).length,next=(Math.floor(done/3)+1)*3,have=new Set(list.map(b=>b.n));let nx=next;while(have.has(nx))nx+=3;
+  const nb=badgeInfo(nx);
+  return '<button class="x" data-a="close" aria-label="Close">×</button><span class="chip" style="--c:#facc15">Achievements</span><h2>Badges</h2><p class="tip">Earn a badge for every 3 assignments you finish. Badges stay yours, even if you un-check an assignment later.</p>'+
+  '<div class="nextb">'+badgeSVG(nb,64,true)+'<div><b>Next: '+esc(nb.name)+'</b><div class="tip">'+Math.max(0,nx-done)+' more assignment'+(nx-done===1?'':'s')+' to go</div></div></div>'+
+  (list.length?'<div class="bgrid">'+list.slice().reverse().map(b=>{const i=badgeInfo(b.n);return '<div class="bdg">'+badgeSVG(i,72,false)+'<b>'+esc(i.name)+'</b><span class="opt">'+(b.at?esc(new Date(b.at+'T00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'})):'')+'</span></div>'}).join('')+'</div>':'<p>No badges yet. Finish 3 assignments to earn your first one.</p>');
+}
+function famRaw(scope){return scope!=='all'&&klass(scope)?classTasks(scope).filter(t=>t.done).length:S.tasks.filter(t=>t.done).length}
+function famCount(it){return Math.max(0,famRaw(it.scope)-(it.base||0))}
+function famInfo(it){const p=famCount(it);if(it.repeat){const times=Math.floor(p/it.n),into=p%it.n;return {times,pct:into/it.n*100,txt:'Every '+it.n+' '+famScope(it)+' · '+into+'/'+it.n+' toward the next'+(times?' · earned '+times+'×':'')+(it.given?' · given '+it.given+'×':'')}}const times=p>=it.n?1:0;return {times,pct:Math.min(100,p/it.n*100),txt:'After '+it.n+' more '+famScope(it)+' · '+Math.min(p,it.n)+'/'+it.n+(it.given?' · given ✓':'')}}
+function famScope(it){return it.scope!=='all'&&klass(it.scope)?klass(it.scope).name+' assignments':'assignments'}
+const famEarned=()=>{const k=new Set();FAM.forEach(it=>{const t=famInfo(it).times;for(let i=1;i<=t;i++)k.add(it.id+'#'+i)});return k};
+function famList(parent){
+  if(!FAM.length)return parent?'<p class="tip">No rewards yet. Pick one above.</p>':'';
+  return '<ul class="fam">'+FAM.map(it=>{const f=famInfo(it),ready=Math.max(0,f.times-(it.given||0));return '<li><div><b>'+esc(it.text)+'</b>'+(it.from?' <span class="opt">from '+esc(it.from)+'</span>':'')+(it.repeat?' <span class="opt">· repeats</span>':'')+'</div><div class="tip">'+esc(f.txt)+(ready?' · <b style="color:#d8ccff">'+(it.repeat?'Ready to give: '+ready:'Earned!')+'</b>':'')+'</div><div class="bar" aria-hidden="true"><i style="width:'+f.pct.toFixed(0)+'%;background:#a78bfa;box-shadow:0 0 10px #a78bfa"></i></div>'+
+    (parent?'<div class="row">'+(ready?'<button data-fam-give="'+esc(it.id)+'">Mark '+(it.repeat?'one ':'')+'as given</button>':'')+'<button class="danger" data-fam-del="'+esc(it.id)+'">Remove</button></div>':'')+'</li>'}).join('')+'</ul>';
+}
+function parentPanel(){
+  const nm=S.name||'this student',done=S.tasks.filter(t=>t.done).length;let from='';try{from=localStorage.getItem('executree-from')||''}catch(e){}
+  return '<span class="chip" style="--c:#a78bfa">Family view</span><h2>Rewards for '+esc(nm)+'</h2><p class="tip">'+done+' of '+S.tasks.length+' assignments done so far. Pick a number, a reward and how often. It shows up in their app right away.</p>'+((S.badges||[]).length?'<div class="minib" title="Badges earned">'+S.badges.slice(-8).map(b=>badgeSVG(badgeInfo(b.n),34,false)).join('')+'<span class="opt">'+S.badges.length+' badge'+(S.badges.length===1?'':'s')+' earned</span></div>':'')+
+  (famWriteOK?'':'<p class="lock">You can see this tree, but you can\'t add rewards yet. Ask the person who shared ExecuTree with you for Contributor or Editor access.</p>')+
+  '<form id="pf" style="margin-top:12px"><fieldset><legend>Give a reward after they finish</legend><div class="chips">'+[3,5,10,15,20,30].map((n,i)=>'<label class="chipr"><input type="radio" name="n" value="'+n+'"'+(i===0?' checked':'')+'><span>'+n+'</span></label>').join('')+'<label class="chipr"><input type="radio" name="n" value="custom"><span>Other</span></label></div><input type="number" name="nc" min="1" max="500" placeholder="How many assignments?" aria-label="Custom number of assignments" hidden><p class="tip" style="margin:6px 0 0">more assignments, counted from today.</p></fieldset>'+
+  '<fieldset><legend>How often</legend><div class="chips"><label class="chipr wide"><input type="radio" name="rep" value="once" checked><span>Just once</span></label><label class="chipr wide"><input type="radio" name="rep" value="every"><span>Every time</span></label></div></fieldset>'+
+  '<label>Counting<select name="scope"><option value="all">All classes</option>'+S.classes.map(c=>'<option value="'+esc(c.id)+'">Only '+esc(c.name)+'</option>').join('')+'</select></label>'+
+  '<label>The reward<input name="text" maxlength="80" required placeholder="e.g. Movie night, pick the dinner"></label>'+
+  '<label>From<input name="from" maxlength="30" value="'+esc(from)+'" placeholder="e.g. Mom"></label>'+
+  '<div class="row"><button class="pri">Add reward</button></div></form>'+
+  '<h3 style="font-size:18px;margin-top:18px">Rewards you\'ve set</h3>'+famList(true)+
+  ((S.holes||[]).length?'<h3 style="font-size:18px;margin-top:18px">Things they love</h3><p class="tip">They shared these interests. They can make great rewards.</p><p>'+S.holes.map(h=>esc(h.name)).join(' · ')+'</p>':'');
+}
+function roDetails(a){
+  const st=stateOf(a),d=dueInfo(a.due),t=theme(a.themeId);
+  return '<button class="x" data-a="close" aria-label="Close">×</button><span class="chip" style="--c:'+t.color+'">'+esc(path2(a))+'</span><h2>'+esc(a.title)+'</h2>'+
+  '<p class="due'+(d.late&&!a.done?' late':'')+'">'+(a.done?'Done ✓':st==='locked'?'Locked until earlier assignments are done':esc(d.txt||'No due date'))+'</p>'+
+  (a.steps.length?'<h3 style="font-size:16px;margin-top:14px">Chunks</h3><ul class="steps">'+a.steps.map(z=>'<li style="min-height:36px;display:flex;align-items:center;gap:10px"><span aria-hidden="true">'+(z.d?'✓':'○')+'</span><span'+(z.d?' class="d"':'')+'>'+esc(z.t)+'</span></li>').join('')+'</ul>':'')+
+  (a.rewardMode==='big'&&a.reward?'<p>Their big reward: <b>'+esc(a.reward)+'</b></p>':'')+
+  '<div class="row"><button data-a="close">Back to rewards</button></div>';
+}
+function famSettings(){
+  if(!(window.claude&&claude.use))return '';
+  if(S.share)return '<div class="famset"><b>Family sharing is on</b><p class="tip">A parent or helper with this link can see your tree and set rewards. Only share it with people you trust.</p><input id="flink" readonly value="'+esc(APP_URL+'#family-'+S.share.code)+'" aria-label="Family link"><div class="row"><button type="button" data-a="copylink">Copy link</button><button type="button" class="danger" data-a="unshare">Stop sharing</button></div></div>';
+  return '<div class="famset"><b>Family sharing</b><p class="tip">Let a parent or helper see your tree and set rewards for finishing assignments.</p><div class="row"><button type="button" class="pri" data-a="share">Share with a parent</button></div>'+
+    '<label style="margin-top:14px">Got a family link from a student?<input id="fcode" placeholder="Paste the link here"></label><div class="row" style="margin-top:0"><button type="button" data-a="opencode">Open their tree</button></div></div>';
+}
+let lastSel='';
+function renderPanel(){
+  const p=$('#panel'),key=sel?sel.kind+sel.id:'';if(key!==lastSel){rewEdit=-1;rewPick='';pulledOpen=false;pulledHole=null;if(!(sel&&sel.kind==='holes'))holeEdit=null;lastSel=key}
+  if(sel&&sel.kind==='badges'){p.innerHTML=badgesPanel();return}
+  if(mode==='parent'&&sel&&sel.kind==='music'){p.innerHTML=musicPanel();return}
+  if(mode==='parent'){p.innerHTML=sel&&sel.kind==='task'&&task(sel.id)?roDetails(task(sel.id)):parentPanel();return}
+  if(sel&&sel.kind==='music'){p.innerHTML=musicPanel();return}
+  if(sel&&sel.kind==='names'&&mode==='student'){p.innerHTML=namesPanel();return}
+  if(sel&&sel.kind==='holes'){p.innerHTML=holesPanel();return}
+  if(sel&&sel.kind==='task'&&task(sel.id))p.innerHTML=details(task(sel.id));
+  else if(sel&&sel.kind==='theme'&&theme(sel.id))p.innerHTML=themePanel(theme(sel.id));
+  else if(sel&&sel.kind==='class'&&klass(sel.id))p.innerHTML=classPanel(klass(sel.id));
+  else{sel=null;p.innerHTML=form()}
+}
+function render(){syncColors();document.body.classList.toggle('calm',S.set.calm);document.body.classList.toggle('parent',mode==='parent');$('#pbanner').hidden=mode!=='parent';if(mode==='parent')$('#ptxt').innerHTML='<b>Family view.</b> You\'re looking at '+esc(S.name||'a student')+'\'s tree. It updates live as they work.';renderHeader();renderTree();renderPanel()}
+
+/* ---------- saving ---------- */
+let ref=null,saveT=null,writing=false,again=false;
+const setStatus=s=>$('#status').textContent=s;
+function save(){if(mode==='parent')return;try{localStorage.setItem(LS,JSON.stringify(persistable()))}catch(e){}clearTimeout(saveT);if(ref){setStatus('Saving…');saveT=setTimeout(flush,600)}else setStatus('Saved on this device')}
+async function flush(){
+  if(!ref)return;if(writing){again=true;return}writing=true;
+  if(mode==='parent'){writing=false;return}
+  try{const data=persistable();await ref.set(data);setStatus('Saved to your account');
+    if(S.share&&DB){const m=Object.assign({},data);delete m.share;if(!S.set.shareHoles)m.holes=[];m.holes=(m.holes||[]).map(h=>({id:h.id,name:h.name,reward:h.reward,where:'',plan:'',pulls:0}));try{await DB.doc('shared/'+S.share.code+'/t/tree').set(m)}catch(e){}}}
+  catch(e){setStatus('Saved on this device');if(e&&(e.code==='invalid_argument'||e.code==='revoked'))ref=null}
+  writing=false;if(again){again=false;flush()}
+}
+async function connect(){
+  try{
+    const db=await getDB(),u=USER;
+    if(!db||!u)return setStatus('Saved on this device');
+    const id=await u.id();if(!id)return setStatus('Saved on this device');
+    const r=db.doc('data/users/'+id+'/tree');
+    const tm=setTimeout(()=>setStatus('Saved on this device for now'),10000);
+    const snap=await r.get();clearTimeout(tm);if(mode==='parent')return;ref=r;
+    const v=snap.exists?stripEx(clean(snap.data())):null;if(v){const keep=S;S=v;awardBadges();S=keep;}
+    if(v&&(v.tasks.length||v.classes.length)){S=v;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}render();setStatus('Saved to your account')}
+    else if(S.tasks.length||S.classes.length)flush();else setStatus('Saves to your account');
+    if(S.share)subscribeFam();
+  }catch(e){setStatus('Saved on this device')}
+}
+async function getDB(){
+  if(DB)return DB;if(!window.claude||!claude.use)return null;
+  const [db,u]=await Promise.all([claude.use('db'),claude.use('user')]);DB=db;USER=u;return db;
+}
+function subscribeFam(){
+  famUnsub&&famUnsub();famUnsub=null;FAM=[];if(!DB||!S.share)return;
+  famRef=DB.doc('shared/'+S.share.code+'/m/rewards');
+  famUnsub=famRef.onSnapshot(sn=>{if(mode!=='student')return;const before=new Set(FAM.map(x=>x.id));FAM=cleanFam(sn.exists?sn.data():null);renderPanel();const nw=FAM.filter(x=>!before.has(x.id));if(before.size&&nw.length)toast('New family reward: '+nw[0].text)},()=>{});
+}
+async function startParent(code){
+  clearTimeout(saveT);mode='parent';pcode=code;sel=null;editing=null;famWriteOK=true;
+  S={name:'',share:null,classes:[],themes:[],tasks:[],holes:[],set:{inOrder:true,calm:false}};FAM=[];centered=false;render();setStatus('Connecting…');
+  const db=await getDB();if(!db){setStatus('Sign in to Claude to view this tree');return}
+  if(mode!=='parent'||pcode!==code)return;
+  treeUnsub&&treeUnsub();famUnsub&&famUnsub();
+  const tm=setTimeout(()=>setStatus('Can\'t reach this tree yet'),10000);
+  treeUnsub=db.doc('shared/'+code+'/t/tree').onSnapshot(sn=>{if(mode!=='parent')return;if(!sn.metadata.fromCache)clearTimeout(tm);const v=sn.exists?clean(sn.data()):null;if(v){v.share=null;S=v;setStatus('Live view')}else if(!sn.metadata.fromCache)setStatus('No tree found for this link. Ask the student to share again.');render()},()=>{clearTimeout(tm);setStatus('Couldn\'t open this tree')});
+  famRef=db.doc('shared/'+code+'/m/rewards');
+  famUnsub=famRef.onSnapshot(sn=>{if(mode!=='parent')return;FAM=cleanFam(sn.exists?sn.data():null);renderPanel();renderHeader()},()=>{});
+}
+function exitParent(){
+  mode='student';pcode='';treeUnsub&&treeUnsub();famUnsub&&famUnsub();treeUnsub=famUnsub=null;FAM=[];famRef=null;famWriteOK=true;sel=null;centered=false;
+  S={name:'',share:null,classes:[],themes:[],tasks:[],holes:[],set:{inOrder:true,calm:false}};try{const v=stripEx(clean(JSON.parse(localStorage.getItem(LS))));if(v)S=v}catch(e){}
+  render();connect();
+}
+async function famWrite(){
+  if(!famRef||famBusy)return false;famBusy=true;
+  try{await famRef.set({items:FAM});famWriteOK=true;return true}catch(e){famWriteOK=false;renderPanel();return false}finally{famBusy=false}
+}
+
+/* ---------- actions ---------- */
+let toastT;
+function toast(msg,undo){$('#tmsg').textContent=msg;$('#tundo').hidden=!undo;$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),undo?7000:3500)}
+function snapshot(){undoSnap=JSON.stringify(S)}
+function celebrate(a){
+  const t=theme(a.themeId),list=tasksOf(a.themeId),k=list.indexOf(a),fx=$('#fx');if(!fx)return;
+  const el=document.querySelector('.node[data-id="'+CSS.escape(a.id)+'"]');if(!el)return;
+  const m=/translate\(([\d.-]+) ([\d.-]+)\)/.exec(el.getAttribute('transform'));if(!m)return;
+  let s='';for(let i=0;i<10;i++){const an=i/10*Math.PI*2;s+='<circle class="spark" cx="'+m[1]+'" cy="'+m[2]+'" r="5" fill="'+t.color+'" style="--dx:'+(Math.cos(an)*54).toFixed(1)+'px;--dy:'+(Math.sin(an)*54).toFixed(1)+'px"/>'}
+  fx.innerHTML=s;setTimeout(()=>{if(fx.isConnected)fx.innerHTML=''},1000);
+}
+function act(a){
+  const t=sel&&sel.kind==='task'?task(sel.id):null,th=sel&&sel.kind==='theme'?theme(sel.id):null,ck=sel&&sel.kind==='class'?klass(sel.id):null;
+  if(a==='close'||a==='cancel'){sel=null;editing=null;render();return}
+  if(a==='print'){printTree();return}
+  if(a==='badges'){sel=sel&&sel.kind==='badges'?null:{kind:'badges'};editing=null;render();if(sel&&innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});return}
+  if(a==='music'){sel=sel&&sel.kind==='music'?null:{kind:'music'};editing=null;render();if(sel&&innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});return}
+  if(a==='mstop'){musicStop();return}
+  if(a==='exitparent'){if(location.hash)location.hash='';else exitParent();return}
+  if(mode==='parent')return;
+  if(a==='share'){if(!ref||!DB){toast('Sign in to Claude to share your tree');return}S.share={code:genCode()};save();clearTimeout(saveT);flush();subscribeFam();render();const d=$('details.set');if(d)d.open=true;toast('Family link made. Copy it and send it to your parent.');return}
+  if(a==='copylink'){const i=$('#flink');if(!i)return;i.select();navigator.clipboard&&navigator.clipboard.writeText(i.value).then(()=>toast('Link copied'),()=>toast('Select the link and copy it'));return}
+  if(a==='unshare'){const c=S.share&&S.share.code;if(!c)return;S.share=null;famUnsub&&famUnsub();famUnsub=null;FAM=[];if(DB){DB.doc('shared/'+c+'/t/tree').delete().catch(()=>{});DB.doc('shared/'+c+'/m/rewards').delete().catch(()=>{})}save();render();toast('Family sharing is off. The old link no longer works.');return}
+  if(a==='names'){sel={kind:'names'};editing=null;render();if(innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});const i=$('#nf input');i&&i.focus();return}
+  if(a==='clearex'){const ids=new Set(S.classes.filter(c=>c.ex).map(c=>c.id));if(!ids.size)return;snapshot();const sk=new Set(S.themes.filter(t=>ids.has(t.classId)).map(t=>t.id));S.classes=S.classes.filter(c=>!ids.has(c.id));S.themes=S.themes.filter(t=>!sk.has(t.id));S.tasks=S.tasks.filter(t=>!sk.has(t.themeId));sel=null;editing=null;lastClass=null;lastTheme=null;centered=false;save();render();toast('Example removed. Your tree is ready for your own classes.',true);const i=$('#f [name=title]');i&&i.focus();return}
+  if(a==='wipe'){const b=$('[data-a=wipe]');if(b&&!b.dataset.armed){b.dataset.armed='1';b.textContent='Tap again to delete everything';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Delete my whole tree'}},5000);return}
+    snapshot();S.classes=[];S.themes=[];S.tasks=[];sel=null;editing=null;lastClass=null;lastTheme=null;centered=false;save();render();toast('Your tree is empty now.',true);return}
+  if(a==='holes'){sel={kind:'holes'};holeEdit=null;editing=null;render();if(innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});const i=$('#hf [name=name]');i&&i.focus();return}
+  if(a==='holeskip'){S.set.holesSkip=true;save();renderPanel();toast('No problem. You can add them any time from the Attentional Black Holes button.');return}
+  if(a==='holecancel'){holeEdit=null;renderPanel();return}
+  if(a==='pulled'){pulledOpen=true;pulledHole=null;renderPanel();return}
+  if(a==='pulledclose'){pulledOpen=false;pulledHole=null;renderPanel();return}
+  if(a==='backtowork'){pulledOpen=false;pulledHole=null;renderPanel();toast('Welcome back. One chunk at a time.');return}
+  if(a==='opencode'){const v=($('#fcode')||{}).value||'',m=/(?:family-)?([a-z0-9]{16})\s*$/.exec(v.trim());if(!m){toast('That doesn\'t look like a family link');return}location.hash='family-'+m[1];return}
+  if(a==='example')return example();
+  if(a==='copy'){const txt=JSON.stringify(S);$('#bk').value=txt;navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast('Backup copied'),()=>toast('Select the text in the box and copy it'));return}
+  if(a==='restore'){try{const v=clean(JSON.parse($('#bk').value));if(!v)throw 0;snapshot();S=v;sel=null;save();render();toast('Backup restored',true)}catch(e){toast('That backup could not be read')}return}
+  if(t){
+    if(a==='lockrew'){if(t.rewardMode||!rewPick)return;t.rewardMode=rewPick;rewPick='';save();render();toast(t.rewardMode==='small'?'Locked in: small rewards. Add one to each chunk.':'Locked in: one big reward. Write what you\'ll earn.');const i=t.rewardMode==='big'&&$('#bigr');i&&i.focus();return}
+    if(a==='aigo')return runAI(t);
+    if(a==='aistop'){aiCtl&&aiCtl.abort();ai.st='idle';renderPanel();return}
+    if(a==='aiclear'){ai={id:null,st:'idle',chunks:[],tip:'',err:'',file:null};renderPanel();return}
+    if(a==='aiadd'){const add=ai.chunks.filter(c=>c.on);add.forEach(c=>t.steps.push({t:c.step,d:false,r:'',m:c.minutes}));t.steps=t.steps.slice(0,30);ai={id:null,st:'idle',chunks:[],tip:'',err:'',file:null};save();render();toast(add.length+' chunk'+(add.length===1?'':'s')+' added.'+(t.rewardMode==='small'?' Give each one a small reward!':''));return}
+    if(a==='toggle'){const fb=famEarned();t.done=!t.done;const nb=t.done?awardBadges():[];save();render();if(t.done){celebrate(t);if(nb.length)showBadge(nb);const fk=[...famEarned()].find(k=>!fb.has(k)),fn=fk&&FAM.find(it=>it.id===fk.split('#')[0]);if(fn){toast('Family reward unlocked: '+fn.text+(fn.from?' (from '+fn.from+')':'')+'!');return}const l=tasksOf(t.themeId),d=l.filter(x=>x.done).length,n=theme(t.themeId).general?klass(theme(t.themeId).classId).name:theme(t.themeId).name,kc=klass(theme(t.themeId).classId),ct=classTasks(kc.id);toast(t.rewardMode==='big'&&t.reward?'Assignment done! You earned: '+t.reward:ct.every(x=>x.done)?'You finished all of '+kc.name+'!':d===l.length&&!theme(t.themeId).general?'You finished the whole '+n+' skill!':'Nice work! '+n+': '+d+' of '+l.length+' done.')}}
+    if(a==='edit'){editing=t.id;sel=null;render();$('#f [name=title]').focus()}
+    if(a==='up'||a==='down'){const l=tasksOf(t.themeId),i=l.indexOf(t),j=a==='up'?i-1:i+1;if(l[j]){l.splice(i,1);l.splice(j,0,t);l.forEach((x,n)=>x.order=n);save();render()}}
+    if(a==='del'){snapshot();S.tasks=S.tasks.filter(x=>x!==t);reindex(t.themeId);sel=null;save();render();toast('Deleted “'+t.title+'”',true)}
+  }
+  if(th){
+    if(a==='openclass'){sel={kind:'class',id:th.classId};render();return}
+    if(a==='addhere'){lastTheme=th.id;lastClass=th.classId;sel=null;editing=null;render();$('#f [name=title]').focus()}
+    if(a==='deltheme'){snapshot();S.themes=S.themes.filter(x=>x!==th);S.tasks=S.tasks.filter(x=>x.themeId!==th.id);sel=null;save();render();toast('Deleted the '+th.name+' skill',true)}
+  }
+  if(ck&&a==='addclass'){lastClass=ck.id;lastTheme=null;sel=null;editing=null;render();$('#f [name=title]').focus()}
+  if(ck&&a==='delclass'){snapshot();const ids=new Set(skillsOf(ck.id).map(x=>x.id));S.classes=S.classes.filter(x=>x!==ck);S.themes=S.themes.filter(x=>!ids.has(x.id));S.tasks=S.tasks.filter(x=>!ids.has(x.themeId));sel=null;save();render();toast('Deleted the '+ck.name+' class',true)}
+}
+function example(){
+  const d=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+  const cls=(name,c)=>{const id=uid();S.classes.push({id,name,color:PAL[c],ex:true});return id};
+  const mk=(cid,name,items)=>{const id=uid();S.themes.push({id,name:name||'',classId:cid,color:PAL[0],general:!name});items.forEach(([title,due,done,steps,reward,mode],i)=>S.tasks.push({id:uid(),themeId:id,title,due,notes:'',steps:(steps||[]).map(s=>({t:s,d:false,r:'',m:15})),reward:reward||'',rewardMode:mode||(reward?'big':''),done,order:i}))};
+  const sci=cls('Science',3),eng=cls('English',2),math=cls('Math',1);
+  mk(sci,'Science fair',[['Pick a topic',d(-6),true],['Find 3 sources',d(2),false,['Search the library site','Write down each source'],'Hot chocolate after school'],['Build the model',d(9),false]]);
+  mk(sci,'Lab skills',[['Lab safety quiz',d(-3),true],['Measure with a scale',d(5),false]]);
+  mk(eng,'Reading',[['Read chapters 1–3',d(-2),true],['Read chapters 4–6',d(3),false,null,'','small']]);
+  mk(eng,'Writing',[['Paragraph outline',d(4),false],['First draft',d(8),false]]);
+  mk(math,null,[['Worksheet 4.1',d(1),false],['Worksheet 4.2',d(4),false],['Quiz review',d(6),false]]);
+  awardBadges();save();render();toast('This is an example tree. Tap “Remove the example” at the top of the panel when you\'re done looking.');
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(b){act(b.dataset.a);return}
+  const pk=e.target.closest('[data-pick]');if(pk){rewPick=pk.dataset.pick;renderPanel();const b=document.querySelector('[data-pick="'+rewPick+'"]');b&&b.focus();return}
+  const rw=e.target.closest('[data-rew]');if(rw){rewEdit=+rw.dataset.rew;renderPanel();const i=$('#rf input');i&&i.focus();return}
+  const fg=e.target.closest('[data-fam-give]');if(fg&&mode==='parent'){const it=FAM.find(x=>x.id===fg.dataset.famGive);if(it){it.given=Math.min(famInfo(it).times,(it.given||0)+1);renderPanel();famWrite()}return}
+  const fd=e.target.closest('[data-fam-del]');if(fd&&mode==='parent'){FAM=FAM.filter(x=>x.id!==fd.dataset.famDel);renderPanel();famWrite();return}
+  const o=e.target.closest('[data-open]');if(o){sel={kind:'task',id:o.dataset.open};editing=null;render();if(innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});return}
+  const n=e.target.closest('.node');if(n){sel={kind:'task',id:n.dataset.id};editing=null;render();return}
+  const p=e.target.closest('.pill');if(p){sel=p.dataset.class?{kind:'class',id:p.dataset.class}:{kind:'theme',id:p.dataset.theme};editing=null;render();return}
+  const tk=e.target.closest('[data-track]');if(tk){if(M.track&&M.track.id===tk.dataset.track)musicStop();else musicStart(tk.dataset.track);return}
+  const pl=e.target.closest('[data-pull]');if(pl&&mode==='student'){const h=S.holes.find(x=>x.id===pl.dataset.pull);if(h){h.pulls++;save()}pulledHole=h?h.id:'other';renderPanel();return}
+  const he=e.target.closest('[data-hole-edit]');if(he){holeEdit=he.dataset.holeEdit;renderPanel();const i=$('#hf [name=name]');i&&i.focus();return}
+  const hd=e.target.closest('[data-hole-del]');if(hd&&mode==='student'){snapshot();const h=S.holes.find(x=>x.id===hd.dataset.holeDel);S.holes=S.holes.filter(x=>x!==h);save();render();toast('Removed '+(h?h.name:''),true);return}
+  const k=e.target.closest('[data-skill]');if(k){sel={kind:'theme',id:k.dataset.skill};render();return}
+  const c=e.target.closest('[data-color]');if(c&&sel&&sel.kind==='class'){klass(sel.id).color=c.dataset.color;save();render()}
+});
+$('#tree').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const pt=e.target.closest('.portal');if(pt){e.preventDefault();act('holes');return}const g=e.target.closest('.node,.pill');if(g){e.preventDefault();const at=g.dataset.id?'data-id':g.dataset.class?'data-class':'data-theme',id=g.getAttribute(at);g.click();const again=document.querySelector('#tree ['+at+'="'+CSS.escape(id)+'"]');again&&again.focus()}}});
+$('#tundo').addEventListener('click',()=>{if(!undoSnap)return;const v=clean(JSON.parse(undoSnap));undoSnap=null;if(v){S=v;save();render();toast('Undone')}});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.name==='cls'){const isNew=el.value==='__new',sk=isNew?[]:named(el.value);$('.newc').hidden=!isNew;$('#f [name=theme]').innerHTML=skillOpts(sk,'');$('.newt').hidden=true;(isNew?$('.newc input'):$('#f [name=theme]')).focus()}
+  if(el.name==='theme'){const nt=$('.newt');nt.hidden=el.value!=='__new';if(!nt.hidden)nt.querySelector('input').focus()}
+  if(el.id==='cn'&&sel&&mode==='student'){const v=el.value.trim().slice(0,40),o=klass(sel.id);if(v&&o&&o.name!==v){o.name=v;o.ex=false;save();renderTree();renderHeader();toast('Renamed to '+v)}}
+  if(el.id==='skcls'&&sel&&klass(el.value)){const t=theme(sel.id);t.classId=el.value;save();render();toast('Moved '+t.name+' to '+klass(el.value).name)}
+  if(el.dataset.step!==undefined&&sel){const t=task(sel.id),st=t.steps[+el.dataset.step];st.d=el.checked;save();render();if(st.d)toast(t.rewardMode==='small'&&st.r?'Chunk done! Time for your reward: '+st.r:'Chunk done. Nice!')}
+  if(el.dataset.ai!==undefined){const c=ai.chunks[+el.dataset.ai];if(c)c.on=el.checked}
+  if(el.id==='aiimg'&&sel){const f=el.files&&el.files[0];ai.id=sel.id;ai.file=f&&f.type.startsWith('image/')?f:null;ai.err='';renderPanel()}
+  if(el.id==='bigr'&&sel){task(sel.id).reward=el.value.trim().slice(0,120);save();renderTree();toast(task(sel.id).reward?'Big reward saved':'Big reward removed')}
+  if(el.id==='tn'&&sel&&mode==='student'){const v=el.value.trim().slice(0,40),o=theme(sel.id);if(v&&o&&o.name!==v){o.name=v;if(klass(o.classId))klass(o.classId).ex=false;save();renderTree();renderHeader();toast('Renamed to '+v)}}
+  if(el.id==='sname'){S.name=el.value.trim();save();renderTree()}
+  if(el.id==='sorder'){S.set.inOrder=el.checked;save();render()}
+  if(el.id==='mvol'){save();return}
+  if(el.name==='n'&&el.form&&el.form.id==='pf'){const c=el.form.nc;c.hidden=el.value!=='custom';if(!c.hidden)c.focus();return}
+  if(el.id==='sholes'){S.set.shareHoles=el.checked;save();toast(el.checked?'Family can now see your attentional black holes':'Your attentional black holes are private');return}
+  if(el.id==='scalm'){S.set.calm=el.checked;save();render()}
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target;
+  if(f.id==='sf'){const v=f.s.value.trim();if(!v||!sel)return;task(sel.id).steps.push({t:v,d:false});save();render();$('#sf input').focus();return}
+  if(f.id==='renc'||f.id==='rent'){if(mode!=='student'||!sel)return;const i=f.querySelector('input'),v=i.value.trim().slice(0,40);if(!v){toast('A name can\'t be empty');return}const o=f.id==='renc'?klass(sel.id):theme(sel.id);if(o){o.name=v;const kc=f.id==='renc'?o:klass(o.classId);if(kc)kc.ex=false;save();render();toast('Renamed to '+v)}return}
+  if(f.id==='nf'){if(mode!=='student')return;let n=0,empty=false;f.querySelectorAll('input').forEach(i=>{const v=i.value.trim().slice(0,40),o=i.dataset.cid?klass(i.dataset.cid):theme(i.dataset.sid);if(!o)return;if(!v){empty=true;return}if(o.name!==v){o.name=v;n++;const kc=i.dataset.cid?o:klass(o.classId);if(kc)kc.ex=false}});
+    if(empty)toast('Empty names were skipped');sel=null;save();render();if(!empty)toast(n?'Saved '+n+' name'+(n===1?'':'s'):'No names changed');return}
+  if(f.id==='hf'){if(mode!=='student')return;const name=f.name.value.trim().slice(0,40);if(!name)return;const d={name,where:f.where.value.slice(0,40),plan:f.plan.value.trim().slice(0,200),reward:f.reward.checked};
+    const ex=holeEdit&&S.holes.find(h=>h.id===holeEdit);if(ex)Object.assign(ex,d);else if(S.holes.length<12)S.holes.push(Object.assign({id:uid(),pulls:0},d));
+    holeEdit=null;save();render();toast(ex?'Saved':'Added '+name+' to your attentional black holes');const i=$('#hf [name=name]');i&&i.focus();return}
+  if(f.id==='pf'){if(mode!=='parent')return;const text=f.text.value.trim().slice(0,80),nv=f.querySelector('[name=n]:checked'),n=Math.round(nv&&nv.value!=='custom'?+nv.value:+f.nc.value);if(!(n>=1)){f.nc.hidden=false;f.nc.focus();toast('Pick how many assignments');return}if(!text){f.text.focus();return}const rep=(f.querySelector('[name=rep]:checked')||{}).value==='every',scope=f.scope.value;const from=f.from.value.trim().slice(0,30);try{localStorage.setItem('executree-from',from)}catch(e){}
+    FAM=FAM.concat([{id:uid(),n:Math.min(500,n),text,from,scope,given:0,repeat:rep,base:famRaw(scope)}]);renderPanel();famWrite().then(ok=>toast(ok?'Reward added. They\'ll see it in their app.':'Couldn\'t save that reward'));return}
+  if(mode==='parent')return;
+  if(f.id==='kf'){const v=f.k.value.trim().slice(0,40);if(!v||!sel)return;if(named(sel.id).some(x=>x.name.toLowerCase()===v.toLowerCase())){toast('That skill is already here');return}S.themes.push({id:uid(),name:v,classId:sel.id,color:PAL[0]});save();render();toast('Added the '+v+' skill');$('#kf input').focus();return}
+  if(f.id==='rf'){const t=sel&&task(sel.id),s=t&&t.steps[+f.dataset.j];if(s){s.r=f.r.value.trim().slice(0,80);rewEdit=-1;save();renderPanel()}return}
+  if(f.id!=='f')return;
+  const title=f.title.value.trim();if(!title)return;
+  let cid=f.cls.value,tid=f.theme.value;
+  if(cid==='__new'&&!f.newcls.value.trim()){f.newcls.focus();return}
+  if(tid==='__new'&&!f.newtheme.value.trim()){f.newtheme.focus();return}
+  if(cid==='__new'){const name=f.newcls.value.trim().slice(0,40),ex=S.classes.find(c=>c.name.toLowerCase()===name.toLowerCase());
+    if(ex)cid=ex.id;else{cid=uid();S.classes.push({id:cid,name,color:PAL[S.classes.length%PAL.length]})}}
+  if(tid==='__new'){const name=f.newtheme.value.trim().slice(0,40),ex=skillsOf(cid).find(t=>t.name.toLowerCase()===name.toLowerCase());
+    if(ex)tid=ex.id;else{tid=uid();S.themes.push({id:tid,name,classId:cid,color:PAL[0]})}}
+  if(!tid||tid==='__none')tid=generalOf(cid).id;
+  if(klass(cid)&&klass(cid).ex)klass(cid).ex=false;
+  lastClass=cid;syncColors();
+  const old=editing&&task(editing);
+  const steps=f.steps.value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,30).map(s=>{const o=old&&old.steps.find(x=>x.t===s);return {t:s,d:!!(o&&o.d),r:o?o.r:'',m:o?o.m:0}});
+  if(old){const moved=old.themeId!==tid;Object.assign(old,{title,due:f.due.value,notes:f.notes.value.trim(),steps});if(moved){const from=old.themeId;old.themeId=tid;old.order=tasksOf(tid).length;reindex(from)}sel={kind:'task',id:old.id};editing=null;toast('Saved')}
+  else{S.tasks.push({id:uid(),themeId:tid,title,due:f.due.value,notes:f.notes.value.trim(),steps,reward:'',rewardMode:'',done:false,order:tasksOf(tid).length});toast('Added to '+path2({themeId:tid}))}
+  lastTheme=tid;save();render();
+  if(!old){const t=$('#f [name=title]');t&&t.focus()}
+});
+let lastW=0;new ResizeObserver(()=>{const w=$('#wrap').clientWidth;if(w!==lastW){lastW=w;renderTree()}}).observe($('#wrap'));
+render();setStatus('Saved on this device');
+{const hc=hashCode();if(hc)startParent(hc);else connect()}
+document.addEventListener('input',e=>{if(e.target.id==='mvol'){S.set.mvol=+e.target.value;if(M.bus&&M.ctx){M.bus.gain.cancelScheduledValues(M.ctx.currentTime);M.bus.gain.setTargetAtTime(mgain(),M.ctx.currentTime,.05)}}});
+$('#bclose').addEventListener('click',hideBadge);$('#bview').addEventListener('click',()=>{hideBadge();act('badges')});$('#bpop').addEventListener('click',e=>{if(e.target.id==='bpop')hideBadge()});$('#bpop').addEventListener('keydown',e=>{if(e.key==='Escape')hideBadge()});
+if(mode==='student'&&awardBadges().length)save();
+addEventListener('hashchange',()=>{const hc=hashCode();if(hc&&hc!==pcode)startParent(hc);else if(!hc&&mode==='parent')exitParent()});
+(async()=>{try{if(!window.claude||!claude.use)return;const s=await claude.use('sample');if(!s)return;sampler=s;try{const l=s.limits&&await s.limits();canImg=!!(l&&l.images)}catch(e){}renderPanel()}catch(e){}})();
+}
+</script>
+</body>
+</html>
