@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ExecuTree</title>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -61,6 +63,7 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{font-weight:700;font-size:15p
 .bgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin-top:14px}.bdg{text-align:center;font-size:13px}.bdg svg{display:block;margin:0 auto 4px}.bdg b{display:block;font-family:Rajdhani,sans-serif;font-size:15px;line-height:1.1}
 .nextb{display:flex;gap:12px;align-items:center;border:1px dashed var(--hud);border-radius:3px;padding:8px 12px}
 .minib{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:8px 0}
+#login{position:fixed;inset:0;background:#000c;display:grid;place-items:center;z-index:40;padding:16px}
 #bpop{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:30;padding:16px}
 .bcard{background:linear-gradient(180deg,#0d1a36,#070e1f);border:1px solid #4cc2ff;box-shadow:0 0 40px #4cc2ff55;max-width:340px;width:100%;text-align:center;padding:24px 20px;border-radius:4px;animation:bin .5s ease-out}
 .bcard small{display:block;color:#fde68a;font-family:Rajdhani,sans-serif;font-weight:700;font-size:16px;letter-spacing:.06em;margin-top:6px}.bcard h2{font-size:30px;margin:4px 0 6px}.bcard svg{filter:drop-shadow(0 0 14px #4cc2ff88)}
@@ -162,6 +165,14 @@ details.set{margin-top:16px}details.set summary{cursor:pointer;font-weight:700;m
     <aside id="panel" class="hud" aria-live="polite"></aside>
   </main>
 </div>
+<div id="login" hidden role="dialog" aria-modal="true" aria-labelledby="lt"><div class="bcard" style="text-align:left;max-width:390px">
+<h2 id="lt">Sign in to ExecuTree</h2><p class="tip" id="lmsg"></p>
+<div id="lstep1"><button class="pri" id="lgoogle" hidden style="width:100%">Sign in with Google</button><p class="tip" id="lor" hidden style="text-align:center;margin:8px 0">or</p>
+<form id="lf"><label>Email<input type="email" id="lemail" required autocomplete="email" placeholder="you@example.com"></label><button class="pri" style="width:100%">Email me a sign-in code</button></form></div>
+<div id="lstep2" hidden><p>We emailed <b id="lsent"></b>. Type the code from the email, or tap the link in it.</p><form id="lcf"><label>Code<input id="lcode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label><button class="pri" style="width:100%">Sign in</button></form><div class="row"><button class="link" id="lback" type="button">Use a different email</button></div></div>
+<p class="due late" id="lerr" aria-live="polite"></p>
+<div class="row"><button id="lguest" class="link" type="button">Use without an account (saves on this device only)</button></div>
+</div></div>
 <div id="bpop" hidden role="dialog" aria-modal="true" aria-labelledby="bpt"><div class="bcard"><div id="bsvg"></div><small>Achievement unlocked</small><h2 id="bpt"></h2><p id="bpd" class="tip"></p><div class="row" style="justify-content:center"><button class="pri" id="bclose">Nice!</button><button id="bview">See my badges</button></div></div></div>
 <div id="toast" role="status"><span id="tmsg"></span><button id="tundo" hidden>Undo</button></div>
 <script>
@@ -172,7 +183,11 @@ const OLD=['#3b82c4','#d9822b','#8e5bb5','#2a9d8f','#d1495b','#6a994e','#c9a227'
 const uid=()=>Math.random().toString(36).slice(2,10);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS='executree-v1';
-const APP_URL='https://claude.ai/artifact/8v2mtf99NyQqFkGxhYyRA5';
+const APP_URL=location.origin+location.pathname;
+const CFG=window.EXECUTREE_CONFIG||{};let sb=null,session=null,PSID=null;
+function initCloud(){if(sb)return sb;const key=CFG.supabaseKey||CFG.supabaseAnonKey;if(!CFG.supabaseUrl||!key||/YOUR-/.test(CFG.supabaseUrl+key)||!window.supabase)return null;try{sb=window.supabase.createClient(CFG.supabaseUrl.replace(/\/+$/,''),key)}catch(e){sb=null}return sb}
+const cloudReady=()=>!!(sb&&session&&session.user);
+const emptyS=()=>({name:'',share:null,classes:[],themes:[],tasks:[],holes:[],badges:[],set:{inOrder:true,calm:false}});
 let DB=null,USER=null,FAM=[],famUnsub=null,treeUnsub=null,mode='student',pcode='',famRef=null,famWriteOK=true,famBusy=false;
 const genCode=()=>{const a=new Uint32Array(4);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(36).padStart(7,'0').slice(-4)).join('')};
 const cleanFam=o=>(o&&Array.isArray(o.items)?o.items:[]).slice(0,30).filter(x=>x&&x.id).map(x=>({id:String(x.id).slice(0,20),n:Math.max(1,Math.min(500,Math.round(+x.n)||1)),text:String(x.text||'').slice(0,80),from:String(x.from||'').slice(0,30),scope:String(x.scope||'all').slice(0,20),given:typeof x.given==='number'?Math.max(0,Math.min(999,Math.round(x.given))):(x.given?1:0),repeat:!!x.repeat,base:Math.max(0,Math.round(+x.base)||0)}));
@@ -362,8 +377,8 @@ function form(){
   (S.classes.length?'<div style="margin:-4px 0 12px"><button type="button" class="link" data-a="names">Rename classes or skills</button></div>':'')+
   '<label class="newt" hidden>New skill name<input name="newtheme" maxlength="40" placeholder="e.g. Fractions"></label>'+
   '<label>Due date <span class="opt">optional</span><input type="date" name="due" value="'+esc(e?e.due:'')+'"></label>'+
-  '<label>Chunks <span class="opt">one per line, optional — or let AI suggest them later</span><textarea name="steps" rows="3" placeholder="Find 3 sources&#10;Write notes">'+esc(e?e.steps.map(s=>s.t).join('\n'):'')+'</textarea></label>'+
-  '<label>Assignment instructions <span class="opt">optional — paste them so AI can help chunk it</span><textarea name="notes" rows="3">'+esc(e?e.notes:'')+'</textarea></label>'+
+  '<label>Chunks <span class="opt">one per line, optional — you can add them later</span><textarea name="steps" rows="3" placeholder="Find 3 sources&#10;Write notes">'+esc(e?e.steps.map(s=>s.t).join('\n'):'')+'</textarea></label>'+
+  '<label>Assignment instructions <span class="opt">optional</span><textarea name="notes" rows="3">'+esc(e?e.notes:'')+'</textarea></label>'+
   '<div class="row"><button class="pri">'+(e?'Save changes':'Add to tree')+'</button>'+(e?'<button type="button" data-a="cancel">Cancel</button>':'')+'</div></form>'+settings();
 }
 function skillOpts(sk,tid){
@@ -376,7 +391,7 @@ function settings(){
   '<label class="tog"><input type="checkbox" id="scalm"'+(S.set.calm?' checked':'')+'> Calm mode (no moving effects)</label>'+
   '<label class="tog"><input type="checkbox" id="sholes"'+(S.set.shareHoles?' checked':'')+'> Let family see my attentional black holes (they can use them as reward ideas)</label>'+
   '<label>Backup <span class="opt">copy to save, paste to restore</span><textarea id="bk" rows="3" placeholder="Paste a backup here"></textarea></label>'+
-  '<div class="row"><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore</button></div>'+famSettings()+'<div class="famset"><b>Start over</b><p class="tip">Deletes every class, skill and assignment on your tree. Your attentional black holes and settings stay.</p><div class="row"><button type="button" class="danger" data-a="wipe">Delete my whole tree</button></div></div>'+'</details>';
+  '<div class="row"><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore</button></div>'+accountSettings()+famSettings()+'<div class="famset"><b>Start over</b><p class="tip">Deletes every class, skill and assignment on your tree. Your attentional black holes and settings stay.</p><div class="row"><button type="button" class="danger" data-a="wipe">Delete my whole tree</button></div></div>'+'</details>';
 }
 function details(a){
   const t=theme(a.themeId),st=stateOf(a),d=dueInfo(a.due),list=tasksOf(a.themeId),i=list.indexOf(a);
@@ -384,7 +399,7 @@ function details(a){
   return '<button class="x" data-a="close" aria-label="Close">×</button><span class="chip" style="--c:'+t.color+'">'+esc(path2(a))+' · '+(i+1)+' of '+list.length+'</span>'+
   '<h2>'+esc(a.title)+'</h2>'+(st==='done'?'<p class="due">Done ✓</p>':d.txt?'<p class="due'+(d.late?' late':'')+'">'+esc(d.txt)+' ('+esc(new Date(a.due+'T00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))+')</p>':'')+
   (st==='locked'?'<p class="lock">Finish “'+esc(prev?prev.title:'')+'” first to unlock this one.</p>':'')+(a.done||st==='locked'?'':pulledCard(a))+
-  '<h3 style="font-size:16px;margin-top:14px">Chunks</h3>'+(a.steps.length?'':'<p class="due">No chunks yet. Add your own or ask AI for ideas.</p>')+'<ul class="steps">'+a.steps.map((s,j)=>'<li><label><input type="checkbox" data-step="'+j+'"'+(s.d?' checked':'')+'><span'+(s.d?' class="d"':'')+'>'+esc(s.t)+(s.m?' <span class="opt">· '+s.m+' min</span>':'')+'</span></label>'+
+  '<h3 style="font-size:16px;margin-top:14px">Chunks</h3>'+(a.steps.length?'':'<p class="due">No chunks yet. Add your first small step below.</p>')+'<ul class="steps">'+a.steps.map((s,j)=>'<li><label><input type="checkbox" data-step="'+j+'"'+(s.d?' checked':'')+'><span'+(s.d?' class="d"':'')+'>'+esc(s.t)+(s.m?' <span class="opt">· '+s.m+' min</span>':'')+'</span></label>'+
     (a.rewardMode!=='small'?'':rewEdit===j?'<form class="addstep" id="rf" data-j="'+j+'" style="margin:0 0 8px"><input name="r" maxlength="80" value="'+esc(s.r)+'" list="bhr" placeholder="Small reward, e.g. 5 min break" aria-label="Small reward"><button>Save</button></form>'
     :'<span class="rw">'+(s.r?'Reward: <b>'+esc(s.r)+'</b> ':'')+'<button class="link" data-rew="'+j+'">'+(s.r?'Change':'+ Small reward')+'</button></span>')+'</li>').join('')+'</ul>'+
   '<form class="addstep" id="sf"><input name="s" maxlength="120" placeholder="Add a chunk" aria-label="Add a chunk"><button>Add</button></form>'+
@@ -406,7 +421,8 @@ function rewardBox(a){
 }
 let rewEdit=-1,ai={id:null,st:'idle',chunks:[],tip:'',err:'',file:null},aiCtl=null,sampler=null,canImg=false;
 function aiBox(a){
-  if(!sampler)return '';
+  return '';// AI chunking removed in this version
+  if(!sampler)return initCloud()&&mode==='student'?'<div class="ai"><b>Not sure how to start?</b><p class="tip">Sign in to get AI help breaking this into small chunks.</p><div class="row" style="margin-top:8px"><button data-a="signin">Sign in</button></div></div>':'';
   const mine=ai.id===a.id;
   if(mine&&ai.st==='loading')return '<div class="ai" aria-busy="true"><b>Reading your assignment…</b><p class="tip">This takes a few seconds.</p><button data-a="aistop">Cancel</button></div>';
   if(mine&&ai.st==='done')return '<div class="ai"><b>Suggested chunks</b><p class="tip">Untick any you don\'t want.</p><ol>'+ai.chunks.map((c,i)=>'<li><label><input type="checkbox" data-ai="'+i+'"'+(c.on?' checked':'')+'><span>'+esc(c.step)+' <span class="opt">· '+c.minutes+' min</span></span></label></li>').join('')+'</ol>'+(ai.tip?'<p class="tip">'+esc(ai.tip)+'</p>':'')+'<div class="row"><button class="pri" data-a="aiadd">Add these chunks</button><button data-a="aigo">Try again</button><button data-a="aiclear">Dismiss</button></div></div>';
@@ -414,6 +430,14 @@ function aiBox(a){
     (canImg?'<label style="font-weight:400;font-size:14px;margin-top:8px">Photo of the assignment <span class="opt">optional</span><input type="file" id="aiimg" accept="image/*"></label>'+(mine&&ai.file?'<p class="tip">Using: '+esc(ai.file.name)+'</p>':''):'')+
     (mine&&ai.err?'<p class="due late">'+esc(ai.err)+'</p>':'')+'<div class="row" style="margin-top:8px"><button class="pri" data-a="aigo">Help me chunk this</button></div></div>';
 }
+async function aiRequest(a,signal){
+  if(!cloudReady())throw {user:'Sign in to use AI help.'};
+  const image=ai.file?await shrinkImage(ai.file):null;
+  let r;try{r=await fetch('/api/chunk',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({title:a.title,place:path2(a),due:a.due,notes:a.notes,existing:a.steps.map(z=>z.t),interests:(S.holes||[]).map(h=>h.name),image})})}
+  catch(e){if(e&&e.name==='AbortError')throw e;throw {user:'Couldn\'t reach AI help. Check your internet connection.'}}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw {user:j.error||'AI couldn\'t make suggestions this time. Try again.'};return j;
+}
+function shrinkImage(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),img=new Image();img.onload=()=>{const k=Math.min(1,1568/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res({type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]})};img.onerror=()=>{URL.revokeObjectURL(u);rej({user:'That photo couldn\'t be read. Try a JPG or PNG.'})};img.src=u})}
 async function runAI(a){
   const keep=ai.id===a.id?ai.file:null;
   ai={id:a.id,st:'loading',chunks:[],tip:'',err:'',file:keep};renderPanel();
@@ -427,9 +451,7 @@ async function runAI(a){
    '\n\nRules: 3 to 8 chunks, in order. Each chunk is one clear action that starts with a verb, under 70 characters, plain and literal wording, and takes about 5 to 25 minutes. Make the first chunk very easy to start. Give a realistic minutes estimate for each. Add one short, kind tip (under 140 characters) for staying on track.\n'+
    'Reply with JSON only, exactly this shape: {"chunks":[{"step":"...","minutes":10}],"tip":"..."}';
   try{
-    const opts={signal:aiCtl.signal,modelTier:'quick'};
-    if(ai.file&&canImg)opts.images=[ai.file];
-    const v=await sampler.json(prompt,opts);
+    const v=await aiRequest(a,aiCtl.signal);
     const list=(v&&Array.isArray(v.chunks)?v.chunks:[]).slice(0,10).map(c=>({step:String(c&&c.step||'').trim().slice(0,120),minutes:Math.max(1,Math.min(240,Math.round(+(c&&c.minutes)||15))),on:true})).filter(c=>c.step);
     if(!list.length)throw {message:'empty'};
     if(ai.id!==a.id)return;
@@ -438,8 +460,7 @@ async function runAI(a){
     if(ai.id!==a.id)return;
     ai.st='idle';
     if(e&&e.name==='AbortError'||aiCtl.signal.aborted){ai.err=''}
-    else if(e&&e.code==='not_granted'){sampler=null}
-    else ai.err=e&&e.code==='rate_limited'?'AI is busy right now. Try again in a minute.':'AI couldn\'t make suggestions this time. Try again, or add chunks yourself.';
+    else ai.err=e&&e.user?e.user:'AI couldn\'t make suggestions this time. Try again, or add chunks yourself.';
   }
   renderPanel();
 }
@@ -561,7 +582,7 @@ async function printTree(){
   printing=true;const b=$('#printbtn');if(b){b.disabled=true;b.textContent='Making PDF…'}toast('Making your printable tree…');
   try{
     const {doc,filename}=await makePDF();
-    const dl=window.claude&&claude.use?await claude.use('downloads'):null;
+    const dl=null;
     if(dl){try{await dl.save({filename,data:doc.output('blob')});toast('PDF saved. Open it and print.')}
       catch(e){const c=e&&e.code;toast(c==='declined'?'Download cancelled':c==='host_unavailable'?'This app can\'t save files here. Open ExecuTree in a browser or on a computer to print.':c==='rate_limited'?'One moment, then try again.':'Couldn\'t save the PDF. Try again.')}}
     else{doc.save(filename);toast('PDF downloaded. Open it and print.')}
@@ -574,7 +595,7 @@ function namesPanel(){
   '<div class="row"><button class="pri">Save names</button><button type="button" data-a="close">Cancel</button></div></form>':'<p>No classes yet. Add an assignment first.</p>');
 }
 /* ---------- ambient music (made live in the browser) ---------- */
-const M=window.__xtM={ctx:null,ir:null,noise:null,bus:null,timer:null,track:null,step:0,next:0,live:[],E:null};
+const M={ctx:null,ir:null,noise:null,bus:null,timer:null,track:null,step:0,next:0,live:[],E:null};
 const mtof=m=>440*Math.pow(2,(m-69)/12);
 const P6=[[45,52,57,60,64],[41,48,53,57,60],[43,50,55,59,62],[40,47,52,55,59]];
 const CL=[[38,45,50,51],[36,43,48,49],[34,41,46,52],[33,40,45,46]],P4=[[41,44,48,51],[37,41,44,48],[39,43,46,49],[36,40,43,46]],P5=[[48,51,55,58],[44,48,51,55],[46,50,53,56],[43,47,50,53]];
@@ -676,14 +697,14 @@ function famList(parent){
 function parentPanel(){
   const nm=S.name||'this student',done=S.tasks.filter(t=>t.done).length;let from='';try{from=localStorage.getItem('executree-from')||''}catch(e){}
   return '<span class="chip" style="--c:#a78bfa">Family view</span><h2>Rewards for '+esc(nm)+'</h2><p class="tip">'+done+' of '+S.tasks.length+' assignments done so far. Pick a number, a reward and how often. It shows up in their app right away.</p>'+((S.badges||[]).length?'<div class="minib" title="Badges earned">'+S.badges.slice(-8).map(b=>badgeSVG(badgeInfo(b.n),34,false)).join('')+'<span class="opt">'+S.badges.length+' badge'+(S.badges.length===1?'':'s')+' earned</span></div>':'')+
-  (famWriteOK?'':'<p class="lock">You can see this tree, but you can\'t add rewards yet. Ask the person who shared ExecuTree with you for Contributor or Editor access.</p>')+
+  (famWriteOK?'':'<p class="lock">Saving that reward didn\'t work. Check your internet connection and try again.</p>')+
   '<form id="pf" style="margin-top:12px"><fieldset><legend>Give a reward after they finish</legend><div class="chips">'+[3,5,10,15,20,30].map((n,i)=>'<label class="chipr"><input type="radio" name="n" value="'+n+'"'+(i===0?' checked':'')+'><span>'+n+'</span></label>').join('')+'<label class="chipr"><input type="radio" name="n" value="custom"><span>Other</span></label></div><input type="number" name="nc" min="1" max="500" placeholder="How many assignments?" aria-label="Custom number of assignments" hidden><p class="tip" style="margin:6px 0 0">more assignments, counted from today.</p></fieldset>'+
   '<fieldset><legend>How often</legend><div class="chips"><label class="chipr wide"><input type="radio" name="rep" value="once" checked><span>Just once</span></label><label class="chipr wide"><input type="radio" name="rep" value="every"><span>Every time</span></label></div></fieldset>'+
   '<label>Counting<select name="scope"><option value="all">All classes</option>'+S.classes.map(c=>'<option value="'+esc(c.id)+'">Only '+esc(c.name)+'</option>').join('')+'</select></label>'+
   '<label>The reward<input name="text" maxlength="80" required placeholder="e.g. Movie night, pick the dinner"></label>'+
   '<label>From<input name="from" maxlength="30" value="'+esc(from)+'" placeholder="e.g. Mom"></label>'+
   '<div class="row"><button class="pri">Add reward</button></div></form>'+
-  '<h3 style="font-size:18px;margin-top:18px">Rewards you\'ve set</h3>'+famList(true)+
+  '<h3 style="font-size:18px;margin-top:18px">Rewards you\'ve set</h3>'+famList(true)+'<div class="row" style="margin-top:18px"><button data-a="signout">Sign out</button></div>'+
   ((S.holes||[]).length?'<h3 style="font-size:18px;margin-top:18px">Things they love</h3><p class="tip">They shared these interests. They can make great rewards.</p><p>'+S.holes.map(h=>esc(h.name)).join(' · ')+'</p>':'');
 }
 function roDetails(a){
@@ -695,16 +716,21 @@ function roDetails(a){
   '<div class="row"><button data-a="close">Back to rewards</button></div>';
 }
 function familyPanel(){
-  const inClaude=!!(window.claude&&claude.use);
   return '<button class="x" data-a="close" aria-label="Close">×</button><span class="chip" style="--c:#a78bfa">Family</span><h2>Family sharing</h2>'+
   '<p class="tip">Share your tree with a parent or helper. They can watch your progress live and set rewards for finishing assignments.</p>'+
-  (inClaude?famSettings().replace('<div class="famset">','<div class="famset" style="border-top:0;margin-top:0;padding-top:0">'):
-  '<p class="lock">Family sharing isn\'t available in this copy of ExecuTree yet. It needs the full version with accounts. Until then, your tree is saved on this device only.</p>')+
+  (!initCloud()?'<p class="lock">Family sharing isn\'t set up on this website yet. The person who runs it needs to finish the Supabase setup.</p>':
+   !session?'<p class="lock">Sign in to share your tree with family.</p><div class="row"><button class="pri" data-a="signin">Sign in</button></div>':
+   famSettings().replace('<div class="famset">','<div class="famset" style="border-top:0;margin-top:0;padding-top:0">'))+
   (FAM.length?'<h3 style="font-size:18px;margin-top:16px">Family rewards</h3>'+famList(false):'');
 }
+function accountSettings(){
+  if(!initCloud())return '';
+  if(!session)return '<div class="famset"><b>Account</b><p class="tip">You\'re using ExecuTree without an account, so your tree is saved on this device only.</p><div class="row"><button type="button" class="pri" data-a="signin">Sign in</button></div></div>';
+  return '<div class="famset"><b>Account</b><p class="tip">Signed in as '+esc(session.user.email||'')+'. Your tree is saved to your account.</p><div class="row"><button type="button" data-a="signout">Sign out</button><button type="button" class="danger" data-a="delacct">Delete my account</button></div></div>';
+}
 function famSettings(){
-  if(!(window.claude&&claude.use))return '';
-  if(S.share)return '<div class="famset"><b>Family sharing is on</b><p class="tip">A parent or helper with this link can see your tree and set rewards. Only share it with people you trust.</p><input id="flink" readonly value="'+esc(APP_URL+'#family-'+S.share.code)+'" aria-label="Family link"><div class="row"><button type="button" data-a="copylink">Copy link</button><button type="button" class="danger" data-a="unshare">Stop sharing</button></div></div>';
+  if(!cloudReady())return '';
+  if(S.share)return '<div class="famset"><b>Family sharing is on</b><p class="tip">A parent or helper who opens this link and signs in can see your tree and set rewards. Only share it with people you trust.</p><input id="flink" readonly value="'+esc(APP_URL+'#family-'+S.share.code)+'" aria-label="Family link"><div class="row"><button type="button" data-a="copylink">Copy link</button><button type="button" class="danger" data-a="unshare">Stop sharing</button></div></div>';
   return '<div class="famset"><b>Family sharing</b><p class="tip">Let a parent or helper see your tree and set rewards for finishing assignments.</p><div class="row"><button type="button" class="pri" data-a="share">Share with a parent</button></div>'+
     '<label style="margin-top:14px">Got a family link from a student?<input id="fcode" placeholder="Paste the link here"></label><div class="row" style="margin-top:0"><button type="button" data-a="opencode">Open their tree</button></div></div>';
 }
@@ -730,55 +756,61 @@ let ref=null,saveT=null,writing=false,again=false;
 const setStatus=s=>$('#status').textContent=s;
 function save(){if(mode==='parent')return;try{localStorage.setItem(LS,JSON.stringify(persistable()))}catch(e){}clearTimeout(saveT);if(ref){setStatus('Saving…');saveT=setTimeout(flush,600)}else setStatus('Saved on this device')}
 async function flush(){
-  if(!ref)return;if(writing){again=true;return}writing=true;
+  if(!ref||!cloudReady())return;if(writing){again=true;return}writing=true;
   if(mode==='parent'){writing=false;return}
-  try{const data=persistable();await ref.set(data);setStatus('Saved to your account');
-    if(S.share&&DB){const m=Object.assign({},data);delete m.share;if(!S.set.shareHoles)m.holes=[];m.holes=(m.holes||[]).map(h=>({id:h.id,name:h.name,reward:h.reward,where:'',plan:'',pulls:0}));try{await DB.doc('shared/'+S.share.code+'/t/tree').set(m)}catch(e){}}}
-  catch(e){setStatus('Saved on this device');if(e&&(e.code==='invalid_argument'||e.code==='revoked'))ref=null}
+  try{const data=persistable(),now=new Date().toISOString(),uid=session.user.id;
+    const {error}=await sb.from('trees').upsert({user_id:uid,data,updated_at:now});if(error)throw error;setStatus('Saved to your account');
+    if(S.share){const m=Object.assign({},data);delete m.share;if(!S.set.shareHoles)m.holes=[];m.holes=(m.holes||[]).map(h=>({id:h.id,name:h.name,reward:h.reward,where:'',plan:'',pulls:0}));await sb.from('family_views').upsert({student_id:uid,data:m,updated_at:now})}}
+  catch(e){setStatus('Saved on this device. Account save failed')}
   writing=false;if(again){again=false;flush()}
 }
 async function connect(){
+  if(!cloudReady()){setStatus('Saved on this device');return}
   try{
-    const db=await getDB(),u=USER;
-    if(!db||!u)return setStatus('Saved on this device');
-    const id=await u.id();if(!id)return setStatus('Saved on this device');
-    const r=db.doc('data/users/'+id+'/tree');
-    const tm=setTimeout(()=>setStatus('Saved on this device for now'),10000);
-    const snap=await r.get();clearTimeout(tm);if(mode==='parent')return;ref=r;
-    const v=snap.exists?stripEx(clean(snap.data())):null;if(v){const keep=S;S=v;awardBadges();S=keep;}
-    if(v&&(v.tasks.length||v.classes.length)){S=v;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}render();setStatus('Saved to your account')}
-    else if(S.tasks.length||S.classes.length)flush();else setStatus('Saves to your account');
+    setStatus('Loading your account…');
+    const {data,error}=await sb.from('trees').select('data').eq('user_id',session.user.id).maybeSingle();if(error)throw error;
+    if(mode==='parent')return;ref=true;
+    const v=data?stripEx(clean(data.data)):null;if(v){const keep=S;S=v;awardBadges();S=keep}
+    if(v&&(v.tasks.length||v.classes.length||(v.holes||[]).length)){S=v;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}render();setStatus('Saved to your account')}
+    else if(S.tasks.length||S.classes.length){flush()}else setStatus('Saves to your account');
     if(S.share)subscribeFam();
-  }catch(e){setStatus('Saved on this device')}
+  }catch(e){setStatus('Saved on this device. Couldn\'t reach your account')}
 }
-async function getDB(){
-  if(DB)return DB;if(!window.claude||!claude.use)return null;
-  const [db,u]=await Promise.all([claude.use('db'),claude.use('user')]);DB=db;USER=u;return db;
-}
-function subscribeFam(){
-  famUnsub&&famUnsub();famUnsub=null;FAM=[];if(!DB||!S.share)return;
-  famRef=DB.doc('shared/'+S.share.code+'/m/rewards');
-  famUnsub=famRef.onSnapshot(sn=>{if(mode!=='student')return;const before=new Set(FAM.map(x=>x.id));FAM=cleanFam(sn.exists?sn.data():null);renderPanel();const nw=FAM.filter(x=>!before.has(x.id));if(before.size&&nw.length)toast('New family reward: '+nw[0].text)},()=>{});
+async function subscribeFam(){
+  famUnsub&&famUnsub();famUnsub=null;FAM=[];if(!cloudReady()||!S.share)return;
+  const sid=session.user.id;
+  const apply=d=>{if(mode!=='student')return;const before=new Set(FAM.map(x=>x.id));FAM=cleanFam(d||null);renderPanel();renderHeader();const nw=FAM.filter(x=>!before.has(x.id));if(before.size&&nw.length)toast('New family reward: '+nw[0].text)};
+  const {data}=await sb.from('family_rewards').select('items').eq('student_id',sid).maybeSingle();apply(data);
+  const ch=sb.channel('rw-'+sid).on('postgres_changes',{event:'*',schema:'public',table:'family_rewards',filter:'student_id=eq.'+sid},p=>apply(p.new&&p.new.items?{items:p.new.items}:null)).subscribe();
+  famUnsub=()=>{try{sb.removeChannel(ch)}catch(e){}};
 }
 async function startParent(code){
-  clearTimeout(saveT);mode='parent';pcode=code;sel=null;editing=null;famWriteOK=true;
-  S={name:'',share:null,classes:[],themes:[],tasks:[],holes:[],set:{inOrder:true,calm:false}};FAM=[];centered=false;render();setStatus('Connecting…');
-  const db=await getDB();if(!db){setStatus('Sign in to Claude to view this tree');return}
+  clearTimeout(saveT);mode='parent';pcode=code;sel=null;editing=null;famWriteOK=true;PSID=null;
+  treeUnsub&&treeUnsub();famUnsub&&famUnsub();treeUnsub=famUnsub=null;
+  S=emptyS();FAM=[];centered=false;render();
+  if(!initCloud()){setStatus('Family sharing isn\'t set up on this website');return}
+  if(!session){try{localStorage.setItem('executree-pending-family',code)}catch(e){}showLogin('parent');setStatus('Sign in to see this tree');return}
+  setStatus('Connecting…');
+  const r=await sb.rpc('join_family',{p_code:code});
   if(mode!=='parent'||pcode!==code)return;
-  treeUnsub&&treeUnsub();famUnsub&&famUnsub();
-  const tm=setTimeout(()=>setStatus('Can\'t reach this tree yet'),10000);
-  treeUnsub=db.doc('shared/'+code+'/t/tree').onSnapshot(sn=>{if(mode!=='parent')return;if(!sn.metadata.fromCache)clearTimeout(tm);const v=sn.exists?clean(sn.data()):null;if(v){v.share=null;S=v;setStatus('Live view')}else if(!sn.metadata.fromCache)setStatus('No tree found for this link. Ask the student to share again.');render()},()=>{clearTimeout(tm);setStatus('Couldn\'t open this tree')});
-  famRef=db.doc('shared/'+code+'/m/rewards');
-  famUnsub=famRef.onSnapshot(sn=>{if(mode!=='parent')return;FAM=cleanFam(sn.exists?sn.data():null);renderPanel();renderHeader()},()=>{});
+  if(r.error){setStatus('This family link isn\'t active. Ask the student to share again.');return}
+  const sid=r.data;PSID=sid;
+  const view=d=>{if(mode!=='parent')return;const v=d?clean(d):null;if(v){v.share=null;S=v;setStatus('Live view')}else setStatus('No tree yet. Ask the student to open ExecuTree.');render()};
+  const vv=await sb.from('family_views').select('data').eq('student_id',sid).maybeSingle();view(vv.data&&vv.data.data);
+  const fr=await sb.from('family_rewards').select('items').eq('student_id',sid).maybeSingle();FAM=cleanFam(fr.data);renderPanel();renderHeader();
+  const ch=sb.channel('fam-'+sid)
+    .on('postgres_changes',{event:'*',schema:'public',table:'family_views',filter:'student_id=eq.'+sid},p=>view(p.new&&p.new.data))
+    .on('postgres_changes',{event:'*',schema:'public',table:'family_rewards',filter:'student_id=eq.'+sid},p=>{if(mode!=='parent')return;FAM=cleanFam(p.new&&p.new.items?{items:p.new.items}:null);renderPanel();renderHeader()}).subscribe();
+  treeUnsub=()=>{try{sb.removeChannel(ch)}catch(e){}};famRef=true;
 }
 function exitParent(){
-  mode='student';pcode='';treeUnsub&&treeUnsub();famUnsub&&famUnsub();treeUnsub=famUnsub=null;FAM=[];famRef=null;famWriteOK=true;sel=null;centered=false;
-  S={name:'',share:null,classes:[],themes:[],tasks:[],holes:[],set:{inOrder:true,calm:false}};try{const v=stripEx(clean(JSON.parse(localStorage.getItem(LS))));if(v)S=v}catch(e){}
+  mode='student';pcode='';PSID=null;treeUnsub&&treeUnsub();famUnsub&&famUnsub();treeUnsub=famUnsub=null;FAM=[];famRef=null;famWriteOK=true;sel=null;centered=false;
+  S=emptyS();try{const v=stripEx(clean(JSON.parse(localStorage.getItem(LS))));if(v)S=v}catch(e){}
   render();connect();
 }
 async function famWrite(){
-  if(!famRef||famBusy)return false;famBusy=true;
-  try{await famRef.set({items:FAM});famWriteOK=true;return true}catch(e){famWriteOK=false;renderPanel();return false}finally{famBusy=false}
+  if(!PSID||famBusy||!cloudReady())return false;famBusy=true;
+  try{const {error}=await sb.from('family_rewards').upsert({student_id:PSID,items:FAM,updated_at:new Date().toISOString()});if(error)throw error;famWriteOK=true;return true}catch(e){famWriteOK=false;renderPanel();return false}finally{famBusy=false}
 }
 
 /* ---------- actions ---------- */
@@ -796,15 +828,19 @@ function act(a){
   const t=sel&&sel.kind==='task'?task(sel.id):null,th=sel&&sel.kind==='theme'?theme(sel.id):null,ck=sel&&sel.kind==='class'?klass(sel.id):null;
   if(a==='close'||a==='cancel'){sel=null;editing=null;render();return}
   if(a==='print'){printTree();return}
+  if(a==='signin'){showLogin();return}
+  if(a==='signout'){if(sb)sb.auth.signOut();return}
+  if(a==='delacct'){const b=$('[data-a=delacct]');if(b&&!b.dataset.armed){b.dataset.armed='1';b.textContent='Tap again to delete your account and tree';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Delete my account'}},6000);return}
+    sb.rpc('delete_my_account').then(({error})=>{if(error){toast('Couldn\'t delete the account. Try again.');return}toast('Your account and tree were deleted.');sb.auth.signOut()});return}
   if(a==='family'){sel=sel&&sel.kind==='family'?null:{kind:'family'};editing=null;render();if(sel&&innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});return}
   if(a==='badges'){sel=sel&&sel.kind==='badges'?null:{kind:'badges'};editing=null;render();if(sel&&innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});return}
   if(a==='music'){sel=sel&&sel.kind==='music'?null:{kind:'music'};editing=null;render();if(sel&&innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});return}
   if(a==='mstop'){musicStop();return}
   if(a==='exitparent'){if(location.hash)location.hash='';else exitParent();return}
   if(mode==='parent')return;
-  if(a==='share'){if(!ref||!DB){toast('Sign in to Claude to share your tree');return}S.share={code:genCode()};save();clearTimeout(saveT);flush();subscribeFam();render();if(!(sel&&sel.kind==='family')){const d=$('details.set');if(d)d.open=true}toast('Family link made. Copy it and send it to your parent.');return}
+  if(a==='share'){if(!cloudReady()||!ref){showLogin('share');return}const code=genCode();sb.from('family_shares').insert({code,student_id:session.user.id}).then(({error})=>{if(error){toast('Couldn\'t turn on family sharing. Try again.');return}S.share={code};save();clearTimeout(saveT);flush();subscribeFam();render();if(!(sel&&sel.kind==='family')){const d=$('details.set');if(d)d.open=true}toast('Family link made. Copy it and send it to your parent.');});return}
   if(a==='copylink'){const i=$('#flink');if(!i)return;i.select();navigator.clipboard&&navigator.clipboard.writeText(i.value).then(()=>toast('Link copied'),()=>toast('Select the link and copy it'));return}
-  if(a==='unshare'){const c=S.share&&S.share.code;if(!c)return;S.share=null;famUnsub&&famUnsub();famUnsub=null;FAM=[];if(DB){DB.doc('shared/'+c+'/t/tree').delete().catch(()=>{});DB.doc('shared/'+c+'/m/rewards').delete().catch(()=>{})}save();render();toast('Family sharing is off. The old link no longer works.');return}
+  if(a==='unshare'){const c=S.share&&S.share.code;if(!c)return;S.share=null;famUnsub&&famUnsub();famUnsub=null;FAM=[];if(cloudReady()){const id=session.user.id;Promise.all([sb.from('family_shares').delete().eq('student_id',id),sb.from('family_members').delete().eq('student_id',id),sb.from('family_views').delete().eq('student_id',id),sb.from('family_rewards').delete().eq('student_id',id)]).catch(()=>{})}save();render();toast('Family sharing is off. The old link no longer works, and connected parents lose access.');return}
   if(a==='names'){sel={kind:'names'};editing=null;render();if(innerWidth<=860)$('#panel').scrollIntoView({behavior:'smooth'});const i=$('#nf input');i&&i.focus();return}
   if(a==='clearex'){const ids=new Set(S.classes.filter(c=>c.ex).map(c=>c.id));if(!ids.size)return;snapshot();const sk=new Set(S.themes.filter(t=>ids.has(t.classId)).map(t=>t.id));S.classes=S.classes.filter(c=>!ids.has(c.id));S.themes=S.themes.filter(t=>!sk.has(t.id));S.tasks=S.tasks.filter(t=>!sk.has(t.themeId));sel=null;editing=null;lastClass=null;lastTheme=null;centered=false;save();render();toast('Example removed. Your tree is ready for your own classes.',true);const i=$('#f [name=title]');i&&i.focus();return}
   if(a==='wipe'){const b=$('[data-a=wipe]');if(b&&!b.dataset.armed){b.dataset.armed='1';b.textContent='Tap again to delete everything';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Delete my whole tree'}},5000);return}
@@ -922,12 +958,47 @@ document.addEventListener('submit',e=>{
 });
 let lastW=0;new ResizeObserver(()=>{const w=$('#wrap').clientWidth;if(w!==lastW){lastW=w;renderTree()}}).observe($('#wrap'));
 render();setStatus('Saved on this device');
-{const hc=hashCode();if(hc)startParent(hc);else connect()}
+function showLogin(why){if(!initCloud())return;$('#lmsg').textContent=why==='parent'?'Sign in to see the student\'s tree and set rewards. Use your own email, not the student\'s.':why==='share'?'Sign in first, so your tree can be shared safely.':'Save your tree to your account, so it\'s there on any device.';$('#lgoogle').hidden=$('#lor').hidden=!CFG.googleSignIn;$('#lstep1').hidden=false;$('#lstep2').hidden=true;$('#lerr').textContent='';$('#lguest').hidden=why==='parent';$('#login').hidden=false;setTimeout(()=>$('#lemail').focus(),50)}
+function hideLogin(){$('#login').hidden=true}
+function onSignedIn(){
+  hideLogin();const uid=session.user.id;let owner=null;try{owner=localStorage.getItem('executree-owner')}catch(e){}
+  if(owner&&owner!==uid){S=emptyS();try{localStorage.removeItem(LS)}catch(e){}}
+  try{localStorage.setItem('executree-owner',uid)}catch(e){}
+  sampler={};canImg=true;
+  let pf=null;try{pf=localStorage.getItem('executree-pending-family');localStorage.removeItem('executree-pending-family')}catch(e){}
+  const hc=hashCode()||(pf&&/^[a-z0-9]{16}$/.test(pf)?pf:'');
+  if(hc){pcode='';if(location.hash!=='#family-'+hc)history.replaceState(null,'','#family-'+hc);startParent(hc)}else{render();connect()}
+}
+function onSignedOut(){
+  ref=null;sampler=null;canImg=false;PSID=null;treeUnsub&&treeUnsub();famUnsub&&famUnsub();treeUnsub=famUnsub=null;FAM=[];mode='student';pcode='';
+  S=emptyS();try{localStorage.removeItem(LS);localStorage.removeItem('executree-owner')}catch(e){}
+  $('#lemail').value='';$('#lcode').value='';if(location.hash)history.replaceState(null,'',location.pathname);render();setStatus('Signed out');showLogin();
+}
+(function boot(){
+  if(!initCloud()){setStatus('Saved on this device');if(hashCode())startParent(hashCode());return}
+  let first=true;
+  sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>{
+    const was=session&&session.user&&session.user.id,now=s&&s.user&&s.user.id;session=s;
+    if(now&&now!==was)onSignedIn();
+    else if(!now&&was)onSignedOut();
+    else if(first&&!now){if(hashCode())startParent(hashCode());else{let g=null;try{g=localStorage.getItem('executree-guest')}catch(e){}if(g)setStatus('Saved on this device');else showLogin()}}
+    first=false;renderHeader();if(!(sel&&sel.kind==='task'))renderPanel();
+  },0)});
+})();
+$('#lf').addEventListener('submit',async e=>{e.preventDefault();const em=$('#lemail').value.trim();if(!em)return;$('#lerr').textContent='';const b=e.target.querySelector('button');b.disabled=true;
+  const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}});b.disabled=false;
+  if(error){$('#lerr').textContent=/rate|second|limit/i.test(error.message||'')?'Too many sign-in emails right now. Wait a minute and try again.':'Couldn\'t send the email. '+(error.message||'');return}
+  $('#lsent').textContent=em;$('#lstep1').hidden=true;$('#lstep2').hidden=false;$('#lcode').focus()});
+$('#lcf').addEventListener('submit',async e=>{e.preventDefault();const t=$('#lcode').value.replace(/\D/g,'');if(t.length<6){$('#lerr').textContent='Type the code from the email.';return}
+  const {error}=await sb.auth.verifyOtp({email:$('#lsent').textContent,token:t,type:'email'});if(error)$('#lerr').textContent='That code didn\'t work. Use the newest email, or ask for a new code.'});
+$('#lback').addEventListener('click',()=>{$('#lstep1').hidden=false;$('#lstep2').hidden=true;$('#lerr').textContent=''});
+$('#lgoogle').addEventListener('click',()=>sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}}));
+$('#lguest').addEventListener('click',()=>{try{localStorage.setItem('executree-guest','1')}catch(e){}hideLogin();setStatus('Saved on this device')});
 document.addEventListener('input',e=>{if(e.target.id==='mvol'){S.set.mvol=+e.target.value;if(M.bus&&M.ctx){M.bus.gain.cancelScheduledValues(M.ctx.currentTime);M.bus.gain.setTargetAtTime(mgain(),M.ctx.currentTime,.05)}}});
 $('#bclose').addEventListener('click',hideBadge);$('#bview').addEventListener('click',()=>{hideBadge();act('badges')});$('#bpop').addEventListener('click',e=>{if(e.target.id==='bpop')hideBadge()});$('#bpop').addEventListener('keydown',e=>{if(e.key==='Escape')hideBadge()});
-if(mode==='student'&&awardBadges().length)save();
+if(mode==='student'&&awardBadges().length){try{localStorage.setItem(LS,JSON.stringify(persistable()))}catch(e){}}
 addEventListener('hashchange',()=>{const hc=hashCode();if(hc&&hc!==pcode)startParent(hc);else if(!hc&&mode==='parent')exitParent()});
-(async()=>{try{if(!window.claude||!claude.use)return;const s=await claude.use('sample');if(!s)return;sampler=s;try{const l=s.limits&&await s.limits();canImg=!!(l&&l.images)}catch(e){}renderPanel()}catch(e){}})();
+
 }
 </script>
 </body>
