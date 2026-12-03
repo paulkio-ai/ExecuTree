@@ -958,7 +958,7 @@ document.addEventListener('submit',e=>{
 });
 let lastW=0;new ResizeObserver(()=>{const w=$('#wrap').clientWidth;if(w!==lastW){lastW=w;renderTree()}}).observe($('#wrap'));
 render();setStatus('Saved on this device');
-function showLogin(why){if(!initCloud())return;$('#lmsg').textContent=why==='parent'?'Sign in to see the student\'s tree and set rewards. Use your own email, not the student\'s.':why==='share'?'Sign in first, so your tree can be shared safely.':'Save your tree to your account, so it\'s there on any device.';$('#lgoogle').hidden=$('#lor').hidden=!CFG.googleSignIn;$('#lstep1').hidden=false;$('#lstep2').hidden=true;$('#lerr').textContent='';$('#lguest').hidden=why==='parent';$('#login').hidden=false;setTimeout(()=>$('#lemail').focus(),50)}
+function showLogin(why){if(!initCloud())return;$('#lmsg').textContent=why==='parent'?'Sign in to see the student\'s tree and set rewards. Use your own email, not the student\'s.':why==='share'?'Sign in first, so your tree can be shared safely.':'Save your tree to your account, so it\'s there on any device.';const em=CFG.emailSignIn===true||!CFG.googleSignIn;$('#lgoogle').hidden=!CFG.googleSignIn;$('#lor').hidden=!(CFG.googleSignIn&&em);$('#lf').hidden=!em;$('#lstep1').hidden=false;$('#lstep2').hidden=true;$('#lerr').textContent='';$('#lguest').hidden=why==='parent';$('#login').hidden=false;setTimeout(()=>(em?$('#lemail'):$('#lgoogle')).focus(),50)}
 function hideLogin(){$('#login').hidden=true}
 function onSignedIn(){
   hideLogin();const uid=session.user.id;let owner=null;try{owner=localStorage.getItem('executree-owner')}catch(e){}
