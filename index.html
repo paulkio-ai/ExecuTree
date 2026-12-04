@@ -573,6 +573,41 @@ function loadJsPDF(){
   if(!jspdfP)jspdfP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=()=>window.jspdf?res(window.jspdf.jsPDF):rej(new Error('jspdf'));sc.onerror=()=>{jspdfP=null;rej(new Error('load'))};document.head.appendChild(sc)});
   return jspdfP;
 }
+
+let printingB=false;
+async function printBadges(){
+  const list=(S.badges||[]).slice().sort((a,b)=>a.n-b.n);
+  if(!list.length){toast('No badges yet. Finish 3 assignments to earn your first one.');return}
+  if(printingB)return;printingB=true;const pb=$('#printbadges');if(pb){pb.disabled=true;pb.textContent='Making PDF…'}toast('Making your fridge badges…');
+  try{
+    const jsPDF=await loadJsPDF();
+    const T=v=>String(v||'').replace(/[^\x20-\x7E -ÿ–—‘’“”…]/g,'').trim();
+    const doc=new jsPDF({unit:'pt',format:'letter',orientation:'portrait'}),pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight(),M=36;
+    const who=T(S.name),cols=2,rows=3,top=M+56,cw=(pw-2*M)/cols,chh=(ph-top-M)/rows;
+    const head=first=>{doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor('#111827');doc.text(first?(who?who+(who.endsWith('s')?'’':'’s')+' ExecuTree badges':'My ExecuTree badges'):'ExecuTree badges (continued)',M,M+16);doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor('#4b5563');doc.text('Cut along the dashed lines and stick them on the kitchen fridge!',M,M+34)};
+    head(true);
+    for(let k=0;k<list.length;k++){
+      const slot=k%(cols*rows);if(k&&slot===0){doc.addPage('letter','portrait');head(false)}
+      const b=list[k],info=badgeInfo(b.n),x=M+(slot%cols)*cw,y=top+Math.floor(slot/cols)*chh;
+      doc.setDrawColor('#9ca3af');doc.setLineWidth(1);doc.setLineDashPattern([5,4],0);doc.roundedRect(x+6,y+6,cw-12,chh-12,10,10);doc.setLineDashPattern([],0);
+      const svg=badgeSVG(info,320,false).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace(/Rajdhani,Arial,sans-serif/g,'Arial,Helvetica,sans-serif');
+      doc.setFont('helvetica','bold');doc.setFontSize(13);
+      const lines=doc.splitTextToSize(T(info.name),cw-44).slice(0,4),foot=who?30:16,s=Math.max(60,Math.min(128,chh-12-16-14-lines.length*15-6-foot-8));
+      const png=await svgToPng(svg,320,320);doc.addImage(png,'PNG',x+(cw-s)/2,y+16,s,s);
+      doc.setTextColor('#111827');let ty=y+16+s+18;lines.forEach(l=>{doc.text(l,x+cw/2,ty,{align:'center'});ty+=15});
+      doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor('#4b5563');
+      const when=b.at?new Date(b.at+'T00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'';
+      doc.text(b.n+' assignments finished'+(when?'  ·  '+when:''),x+cw/2,ty+3,{align:'center'});
+      if(who)doc.text('Earned by '+who,x+cw/2,ty+17,{align:'center'});
+    }
+    const filename='ExecuTree-badges-'+(who||'my').replace(/[^A-Za-z0-9]+/g,'-')+'.pdf';
+    const dl=window.claude&&claude.use?await claude.use('downloads'):null;
+    if(dl){try{await dl.save({filename,data:doc.output('blob')});toast('PDF saved. Print it and stick them on the fridge!')}
+      catch(e){const c=e&&e.code;toast(c==='declined'?'Download cancelled':c==='host_unavailable'?'This app can\'t save files here. Open ExecuTree in a browser or on a computer to print.':c==='rate_limited'?'One moment, then try again.':'Couldn\'t save the PDF. Try again.')}}
+    else{doc.save(filename);toast('PDF downloaded. Print it and stick them on the fridge!')}
+  }catch(e){toast('Couldn\'t make the PDF. Check your internet connection and try again.')}
+  finally{printingB=false;const pb2=$('#printbadges');if(pb2){pb2.disabled=false;pb2.textContent='Print Out My Badges to Put on the Kitchen Fridge'}}
+}
 async function makePDF(){
   const jsPDF=await loadJsPDF(),{W,H,svg}=printSVG(),png=await svgToPng(svg,W,H);
   const T=v=>String(v||'').replace(/[^\x20-\x7E -ÿ–—‘’“”…›]/g,'').trim();
@@ -707,19 +742,20 @@ function musicPanel(){
   '<p class="tip">Tip: keep it quiet, just loud enough to cover other noise. Headphones help. The music stops when you close ExecuTree.</p>';
 }
 /* ---------- achievement badges: one for every 3 finished assignments ---------- */
-const BADGES=[['Remember, Sucking at Something Is the First Step to Being Sorta Good at Stuff','spark'],['Congrats. You\'re Not a TikTok Zombie','bolt'],['Branch Runner','branch'],['See! You Can Resist the Algorithm','shield'],['Keep Going. Your Thinky Thoughts Can Keep Thinking','bulb'],['Deep Diver','wave'],['Night Coder','moon'],['I See You\'ve Gotten Stronger. And This Isn\'t Even Your Final Form','star'],['Signal Master','signal'],['Core Architect','gem'],['Legend of the Grove','tree']];
-function badgeInfo(n){const i=n/3-1;if(i<BADGES.length)return {n,name:BADGES[i][0],icon:BADGES[i][1],c:PAL[i%8]};return {n,name:'Grove Legend '+(i-BADGES.length+2),icon:'tree',c:PAL[i%8]}}
+const BADGES=[['Remember, Sucking at Something Is the First Step to Being Sorta Good at Stuff','spark'],['Congrats. You\'re Not a TikTok Zombie','bolt'],['Faster Than a Certain Blue Hedgehog','speed','#3b82f6'],['See! You Can Resist the Algorithm','shield'],['Keep Going. Your Thinky Thoughts Can Keep Thinking','bulb'],['Deep Diver','wave'],['Caffeinated Coyote','coffee'],['I See You\'ve Gotten Stronger. And This Isn\'t Even Your Final Form','star'],['Signal Master','signal'],['Core Architect','gem'],['Legend of the Grove','tree']];
+function badgeInfo(n){const i=n/3-1;if(i<BADGES.length)return {n,name:BADGES[i][0],icon:BADGES[i][1],c:BADGES[i][2]||PAL[i%8]};return {n,name:'Grove Legend '+(i-BADGES.length+2),icon:'tree',c:PAL[i%8]}}
 const hexPts=r=>{const p=[];for(let i=0;i<6;i++){const a=(i*60-90)*Math.PI/180;p.push((Math.cos(a)*r).toFixed(1)+','+(Math.sin(a)*r).toFixed(1))}return p.join(' ')};
-const BICON={bulb:'<path d="M0 -14A9 9 0 0 1 6 2V6H-6V2A9 9 0 0 1 0 -14Z" fill="#fff"/><rect x="-5" y="8" width="10" height="2.6" rx="1" fill="#fff"/><rect x="-3.5" y="11.6" width="7" height="2.4" rx="1" fill="#fff"/>',cookie:'<circle r="13" fill="#fff"/><circle cx="-5" cy="-5" r="2.4" fill="#3b2414"/><circle cx="5" cy="-3" r="2" fill="#3b2414"/><circle cx="-2" cy="5" r="2.2" fill="#3b2414"/><circle cx="6" cy="6" r="1.6" fill="#3b2414"/><circle cx="-7" cy="3" r="1.4" fill="#3b2414"/>',spark:'<path d="M0 -14L3 -3L14 0L3 3L0 14L-3 3L-14 0L-3 -3Z" fill="#fff"/>',branch:'<path d="M0 13V-12M0 0L-9 -9M0 6L9 -3" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',bolt:'<path d="M3 -14L-8 2H0L-3 14L8 -2H0Z" fill="#fff"/>',moon:'<path d="M5 -12A12 12 0 1 0 5 12A9 9 0 1 1 5 -12Z" fill="#fff"/>',wave:'<path d="M-13 -4Q-6.5 -12 0 -4T13 -4M-13 5Q-6.5 -3 0 5T13 5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',shield:'<path d="M0 -13L11 -8V1Q11 9 0 14Q-11 9 -11 1V-8Z" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M-5 0l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',signal:'<circle cy="8" r="2.5" fill="#fff"/><path d="M-6 3A8 8 0 0 1 6 3M-11 -2A15 15 0 0 1 11 -2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',star:'<path d="M0 -14L4 -4.5L14 -4L6 2.5L9 13L0 7L-9 13L-6 2.5L-14 -4L-4 -4.5Z" fill="#fff"/>',gem:'<path d="M-11 -4L-5 -11H5L11 -4L0 13Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M-11 -4H11M-5 -11L0 13L5 -11" fill="none" stroke="#fff" stroke-width="1.4"/>',tree:'<path d="M0 -14L10 0H5L12 9H-12L-5 0H-10Z" fill="#fff"/><rect x="-2" y="9" width="4" height="5" fill="#fff"/>'};
+const BICON={speed:'<path d="M-2 -11L12 0L-2 11" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-14 -6H-4M-16 0H-2M-14 6H-4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',coffee:'<path d="M-11 -3H7V6A7 7 0 0 1 0 13H-4A7 7 0 0 1 -11 6Z" fill="#fff"/><path d="M7 0H9A4 4 0 0 1 9 8H6" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M-6 -7Q-8 -10 -6 -13M-1 -7Q-3 -10 -1 -13M4 -7Q2 -10 4 -13" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',bulb:'<path d="M0 -14A9 9 0 0 1 6 2V6H-6V2A9 9 0 0 1 0 -14Z" fill="#fff"/><rect x="-5" y="8" width="10" height="2.6" rx="1" fill="#fff"/><rect x="-3.5" y="11.6" width="7" height="2.4" rx="1" fill="#fff"/>',cookie:'<circle r="13" fill="#fff"/><circle cx="-5" cy="-5" r="2.4" fill="#3b2414"/><circle cx="5" cy="-3" r="2" fill="#3b2414"/><circle cx="-2" cy="5" r="2.2" fill="#3b2414"/><circle cx="6" cy="6" r="1.6" fill="#3b2414"/><circle cx="-7" cy="3" r="1.4" fill="#3b2414"/>',spark:'<path d="M0 -14L3 -3L14 0L3 3L0 14L-3 3L-14 0L-3 -3Z" fill="#fff"/>',branch:'<path d="M0 13V-12M0 0L-9 -9M0 6L9 -3" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',bolt:'<path d="M3 -14L-8 2H0L-3 14L8 -2H0Z" fill="#fff"/>',moon:'<path d="M4 -12A12 12 0 1 0 4 12A15 15 0 0 1 4 -12Z" fill="#fff"/>',wave:'<path d="M-13 -4Q-6.5 -12 0 -4T13 -4M-13 5Q-6.5 -3 0 5T13 5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',shield:'<path d="M0 -13L11 -8V1Q11 9 0 14Q-11 9 -11 1V-8Z" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M-5 0l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',signal:'<circle cy="8" r="2.5" fill="#fff"/><path d="M-6 3A8 8 0 0 1 6 3M-11 -2A15 15 0 0 1 11 -2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',star:'<path d="M0 -14L4 -4.5L14 -4L6 2.5L9 13L0 7L-9 13L-6 2.5L-14 -4L-4 -4.5Z" fill="#fff"/>',gem:'<path d="M-11 -4L-5 -11H5L11 -4L0 13Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M-11 -4H11M-5 -11L0 13L5 -11" fill="none" stroke="#fff" stroke-width="1.4"/>',tree:'<path d="M0 -14L10 0H5L12 9H-12L-5 0H-10Z" fill="#fff"/><rect x="-2" y="9" width="4" height="5" fill="#fff"/>'};
 function badgeSVG(b,sz,locked){const c=locked?'#3a4a6b':b.c;return '<svg viewBox="-40 -40 80 80" width="'+sz+'" height="'+sz+'" role="img" aria-label="'+esc(b.name+(locked?', locked':''))+'"><polygon points="'+hexPts(37)+'" fill="'+c+'" opacity="'+(locked?.35:.28)+'"/><polygon points="'+hexPts(31)+'" fill="#081124" stroke="'+c+'" stroke-width="3"/><polygon points="'+hexPts(24)+'" fill="none" stroke="'+c+'" stroke-opacity=".45"/><g transform="translate(0 -3)" opacity="'+(locked?.45:1)+'">'+(locked?'<rect x="-7" y="-2" width="14" height="11" rx="2" fill="#c3cad4"/><path d="M-4.5 -2v-4a4.5 4.5 0 0 1 9 0v4" fill="none" stroke="#c3cad4" stroke-width="2.5"/>':BICON[b.icon])+'</g><text y="25" text-anchor="middle" font-family="Rajdhani,Arial,sans-serif" font-weight="700" font-size="11" fill="'+(locked?'#8196bd':c)+'">'+b.n+'</text></svg>'}
 function awardBadges(){S.badges=S.badges||[];const exs=new Set(S.themes.filter(t=>{const c=klass(t.classId);return c&&c.ex}).map(t=>t.id)),done=S.tasks.filter(t=>t.done&&!exs.has(t.themeId)).length,have=new Set(S.badges.map(b=>b.n)),nw=[];for(let n=3;n<=done;n+=3)if(!have.has(n)){S.badges.push({n,at:new Date().toISOString().slice(0,10)});nw.push(n)}S.badges.sort((a,b)=>a.n-b.n);return nw}
 function showBadge(nw){const b=badgeInfo(nw[nw.length-1]);$('#bsvg').innerHTML=badgeSVG(b,132,false);$('#bpt').textContent=b.name;$('#bpd').textContent='You finished '+b.n+' assignments'+(nw.length>1?' and unlocked '+nw.length+' badges at once':'')+'. You\'re now level '+(b.n/3+1)+'!';$('#bpop').hidden=false;$('#bclose').focus()}
 function hideBadge(){$('#bpop').hidden=true}
 function badgesPanel(){
+  const pbtn=(S.badges||[]).length?'<button class="pri" id="printbadges" data-a="printbadges" style="width:100%;margin:4px 0 14px">Print Out My Badges to Put on the Kitchen Fridge</button>':'';
   const list=(S.badges||[]).slice().sort((a,b)=>a.n-b.n),done=S.tasks.filter(t=>t.done).length,next=(Math.floor(done/3)+1)*3,have=new Set(list.map(b=>b.n));let nx=next;while(have.has(nx))nx+=3;
   const nb=badgeInfo(nx);
   return '<button class="x" data-a="close" aria-label="Close">×</button><span class="chip" style="--c:#facc15">Achievements</span><h2>Badges</h2><p class="tip">Earn a badge for every 3 assignments you finish. Badges stay yours, even if you un-check an assignment later.</p>'+
-  '<div class="nextb">'+badgeSVG(nb,64,true)+'<div><b>Next: '+esc(nb.name)+'</b><div class="tip">'+Math.max(0,nx-done)+' more assignment'+(nx-done===1?'':'s')+' to go</div></div></div>'+
+  pbtn+'<div class="nextb">'+badgeSVG(nb,64,true)+'<div><b>Next: '+esc(nb.name)+'</b><div class="tip">'+Math.max(0,nx-done)+' more assignment'+(nx-done===1?'':'s')+' to go</div></div></div>'+
   (list.length?'<div class="bgrid">'+list.slice().reverse().map(b=>{const i=badgeInfo(b.n);return '<div class="bdg">'+badgeSVG(i,72,false)+'<b>'+esc(i.name)+'</b><span class="opt">'+(b.at?esc(new Date(b.at+'T00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'})):'')+'</span></div>'}).join('')+'</div>':'<p>No badges yet. Finish 3 assignments to earn your first one.</p>');
 }
 function famRaw(scope){return scope!=='all'&&klass(scope)?classTasks(scope).filter(t=>t.done).length:S.tasks.filter(t=>t.done).length}
@@ -868,6 +904,7 @@ function act(a){
   const t=sel&&sel.kind==='task'?task(sel.id):null,th=sel&&sel.kind==='theme'?theme(sel.id):null,ck=sel&&sel.kind==='class'?klass(sel.id):null;
   if(a==='close'||a==='cancel'){sel=null;editing=null;render();return}
   if(a==='print'){printTree();return}
+  if(a==='printbadges'){printBadges();return}
   if(a==='pomo'){togglePomo();return}
   if(a==='signin'){showLogin();return}
   if(a==='signout'){if(sb)sb.auth.signOut();return}
