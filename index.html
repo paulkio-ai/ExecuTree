@@ -20,7 +20,7 @@
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#0e2148 0%,transparent 60%),var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Rajdhani,system-ui,sans-serif;letter-spacing:.02em;line-height:1.1;margin:0;text-wrap:balance}
-.app{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px) 48px}
+.app{max-width:1880px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px) 48px}
 .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:end;margin-bottom:18px}
 h1{font-size:clamp(36px,5.5vw,54px);color:#e9f6ff;text-shadow:0 0 18px #4cc2ffaa,0 0 2px #4cc2ff}
 .lvl{display:inline-flex;align-items:center;gap:10px;margin-top:10px;font-family:Rajdhani,sans-serif;font-weight:700;color:var(--pri);font-size:18px}
@@ -271,11 +271,12 @@ function renderTree(){
   const svg=$('#tree'),wrap=$('#wrap'),narrow=wrap.clientWidth<520,colW=narrow?146:160,gap=30,step=118;
   const groups=S.classes.map(c=>({c,sk:skillsOf(c.id).filter(t=>!t.general||tasksOf(t.id).length)}));
   const contentW=groups.reduce((a,g)=>a+Math.max(1,g.sk.length)*colW,0)+Math.max(0,groups.length-1)*gap;
-  const W=Math.max(wrap.clientWidth-4,contentW+60,320);
+  const W0=Math.max(contentW+60,320);
   const maxN=Math.max(2,...S.themes.map(t=>tasksOf(t.id).length));
   const HL=(S.holes||[]).slice(0,8),H=Math.max(540,430+maxN*step)+(HL.length?70:0);
+  const availW=wrap.clientWidth-4,wtop=wrap.getBoundingClientRect().top+scrollY,availH=Math.max(420,innerHeight-Math.min(Math.max(wtop,0),320)-24),K=narrow?1:Math.max(1,Math.min(1.8,availW/W0,availH/H)),W=Math.max(availW/K,W0);
   const rx=W/2,gy=H-58,trunkTop=H-205,classY=H-272,skillY=H-362;
-  svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  svg.setAttribute('width',Math.round(W*K));svg.setAttribute('height',Math.round(H*K));svg.dataset.lw=W;svg.dataset.lh=H;svg.setAttribute('viewBox','0 0 '+W+' '+H);
   const nxt=nextUp();skillX={};
   const P=v=>v.toFixed(1);
   const cr=(pts,seg)=>{const out=[];for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;for(let j=0;j<seg;j++){const t=j/seg,t2=t*t,t3=t2*t;out.push([0,1].map(k=>.5*(2*p1[k]+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3)))}}out.push(pts[pts.length-1]);return out};
@@ -359,7 +360,7 @@ function renderTree(){
   g+='<text x="'+rx+'" y="'+(H-18)+'" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="17" letter-spacing="2" fill="#bfe6ff">'+esc((S.name||'My tree').toUpperCase())+'</text><g id="fx"></g>';
   svg.innerHTML=g;
   $('#empty').hidden=S.classes.length>0;
-  if(!centered&&W>wrap.clientWidth){const cx=nxt&&skillX[nxt.themeId]!=null?skillX[nxt.themeId]:rx;wrap.scrollLeft=Math.max(0,cx-wrap.clientWidth/2);centered=true}
+  if(!centered&&W*K>wrap.clientWidth){const cx=nxt&&skillX[nxt.themeId]!=null?skillX[nxt.themeId]:rx;wrap.scrollLeft=Math.max(0,cx*K-wrap.clientWidth/2);centered=true}
 }
 
 /* ---------- panel ---------- */
@@ -519,7 +520,7 @@ const PVARS={'--bark':'#dfe4ea','--barkd':'#aeb7c3','--barkl':'#f1f4f7','--groun
 let printing=false,jspdfP=null;
 function printSVG(){
   const keep=sel;sel=null;renderTree();
-  const el=$('#tree'),W=+el.getAttribute('width'),H=+el.getAttribute('height');let m=el.innerHTML;
+  const el=$('#tree'),W=+el.dataset.lw||+el.getAttribute('width'),H=+el.dataset.lh||+el.getAttribute('height');let m=el.innerHTML;
   sel=keep;renderTree();
   m=m.replace(/var\((--[a-z0-9]+)\)/g,(x,k)=>PVARS[k]||'#111827');
   for(const k in PRINTPAL)m=m.split(k).join(PRINTPAL[k]);
@@ -958,7 +959,7 @@ document.addEventListener('submit',e=>{
   lastTheme=tid;save();render();
   if(!old){const t=$('#f [name=title]');t&&t.focus()}
 });
-let lastW=0;new ResizeObserver(()=>{const w=$('#wrap').clientWidth;if(w!==lastW){lastW=w;renderTree()}}).observe($('#wrap'));
+let lastW=0,lastH=innerHeight,rzT=0;new ResizeObserver(()=>{const w=$('#wrap').clientWidth;if(w!==lastW){lastW=w;renderTree()}}).observe($('#wrap'));addEventListener('resize',()=>{if(innerHeight===lastH)return;lastH=innerHeight;clearTimeout(rzT);rzT=setTimeout(renderTree,150)});
 render();setStatus('Saved on this device');
 function showLogin(why){if(!initCloud())return;$('#lmsg').textContent=why==='parent'?'Sign in to see the student\'s tree and set rewards. Use your own email, not the student\'s.':why==='share'?'Sign in first, so your tree can be shared safely.':'Save your tree to your account, so it\'s there on any device.';const em=CFG.emailSignIn===true||!CFG.googleSignIn;$('#lgoogle').hidden=!CFG.googleSignIn;$('#lor').hidden=!(CFG.googleSignIn&&em);$('#lf').hidden=!em;$('#lstep1').hidden=false;$('#lstep2').hidden=true;$('#lerr').textContent=authErr?'Google sign-in didn\'t finish: '+authErr:'';authErr='';$('#lguest').hidden=why==='parent';$('#login').hidden=false;setTimeout(()=>(em?$('#lemail'):$('#lgoogle')).focus(),50)}
 function hideLogin(){$('#login').hidden=true}
