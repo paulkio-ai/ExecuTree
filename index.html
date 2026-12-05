@@ -158,6 +158,38 @@ body.widev main{grid-template-columns:minmax(0,1fr)}body.widev aside{display:non
 #pomo .mini b{font-family:Rajdhani,sans-serif;font-size:20px;font-variant-numeric:tabular-nums;color:#fff}
 @media(max-width:860px){#wideb{display:none}#pomo{left:8px;bottom:8px}}
 @media print{#pomo,#wideb{display:none!important}}
+
+.rwcard{border:1px solid #fbbf24;box-shadow:inset 0 0 16px #fbbf2418;border-radius:3px;padding:10px 14px;margin-bottom:16px}
+.rwcard>summary{cursor:pointer;font-family:Rajdhani,sans-serif;font-weight:700;font-size:19px;color:#fde68a;list-style:none;display:flex;align-items:center;gap:8px;min-height:36px}
+.rwcard>summary::-webkit-details-marker{display:none}.rwcard>summary::after{content:'▾';margin-left:auto;color:var(--muted)}.rwcard:not([open])>summary::after{content:'▸'}
+.rwcard h4{margin:12px 0 6px;font-size:14px;color:var(--muted);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.szt{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;border:1px solid #fbbf24;color:#fde68a;margin-left:4px;vertical-align:1px}.szt.big{background:#fbbf24;color:#1a1200;font-weight:700}
+.rwadd{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.rwadd input{width:100%;margin:6px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.chips button{min-height:34px;padding:2px 12px;font-size:14px}
+.chips button[aria-pressed=true]{border-color:#fbbf24;background:#2a1f05;color:#fff;box-shadow:0 0 10px #fbbf2444}
+.myrw .bar i{background:#fbbf24!important;box-shadow:0 0 10px #fbbf24!important}
+#rpop{position:fixed;inset:0;background:#000c;display:grid;place-items:center;z-index:31;padding:16px}
+.rcard{position:relative;overflow:hidden;background:radial-gradient(120% 80% at 50% 0%,#2a1f05,#0d1a36 55%,#070e1f);border:1px solid #fbbf24;box-shadow:0 0 50px #fbbf2466;max-width:380px;width:100%;text-align:center;padding:22px 20px 22px;border-radius:4px;animation:rin .55s cubic-bezier(.2,1.4,.4,1)}
+.rcard small{display:block;color:#fde68a;font-family:Rajdhani,sans-serif;font-weight:700;font-size:17px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.rcard h2{font-size:30px;margin:4px 0 8px;color:#fff;text-shadow:0 0 18px #fbbf2499;overflow-wrap:anywhere}
+.rcard .tip{position:relative}
+.rgift{position:relative;width:170px;height:150px;margin:0 auto}
+.rgift .rays{transform-origin:85px 78px;animation:rspin 9s linear infinite}
+.rgift .lid{transform-box:fill-box;transform-origin:50% 100%;animation:rlid .8s .35s cubic-bezier(.3,1.6,.5,1) both}
+.rgift .rbox{transform-box:fill-box;transform-origin:50% 100%;animation:rshake .45s ease-in-out 2}
+.rgift .glint{animation:rglow 1.6s ease-in-out infinite alternate}
+.rconf{position:absolute;inset:0;pointer-events:none}
+.rconf i{position:absolute;top:-14px;width:8px;height:13px;border-radius:2px;opacity:0;animation:rfall 2.6s ease-in forwards}
+@keyframes rin{from{transform:scale(.6);opacity:0}}
+@keyframes rspin{to{transform:rotate(360deg)}}
+@keyframes rlid{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(-26px) rotate(-16deg)}}
+@keyframes rshake{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+@keyframes rglow{from{opacity:.35}to{opacity:1}}
+@keyframes rfall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:.9;transform:translateY(520px) rotate(720deg)}}
+.calm #rpop *,.calm .rcard{animation:none!important}.calm .rconf{display:none}.calm .rgift .lid{transform:translateY(-26px) rotate(-16deg)}
+@media (prefers-reduced-motion:reduce){#rpop *,.rcard{animation:none!important}.rconf{display:none}.rgift .lid{transform:translateY(-26px) rotate(-16deg)}}
+@media print{#rpop{display:none!important}}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}aside{position:static}.top{grid-template-columns:minmax(0,1fr)}#wrap{max-height:none}}
 </style>
 </head>
@@ -197,6 +229,7 @@ body.widev main{grid-template-columns:minmax(0,1fr)}body.widev aside{display:non
 <p class="due late" id="lerr" aria-live="polite"></p>
 <div class="row"><button id="lguest" class="link" type="button">Use without an account (saves on this device only)</button></div>
 </div></div>
+<div id="rpop" hidden role="dialog" aria-modal="true" aria-labelledby="rpt"><div class="rcard"><div class="rconf" id="rconf" aria-hidden="true"></div><div class="rgift" aria-hidden="true"><svg viewBox="0 0 170 150" width="170" height="150"><g class="rays" opacity=".55"><path d="M85 78L204.3 65.5L204.3 90.5Z" fill="#fbbf24" opacity=".18"/><path d="M85 78L194.6 126.8L182.1 148.5Z" fill="#fbbf24" opacity=".35"/><path d="M85 78L155.5 175.1L133.8 187.6Z" fill="#fbbf24" opacity=".18"/><path d="M85 78L97.5 197.3L72.5 197.3Z" fill="#fbbf24" opacity=".35"/><path d="M85 78L36.2 187.6L14.5 175.1Z" fill="#fbbf24" opacity=".18"/><path d="M85 78L-12.1 148.5L-24.6 126.8Z" fill="#fbbf24" opacity=".35"/><path d="M85 78L-34.3 90.5L-34.3 65.5Z" fill="#fbbf24" opacity=".18"/><path d="M85 78L-24.6 29.2L-12.1 7.5Z" fill="#fbbf24" opacity=".35"/><path d="M85 78L14.5 -19.1L36.2 -31.6Z" fill="#fbbf24" opacity=".18"/><path d="M85 78L72.5 -41.3L97.5 -41.3Z" fill="#fbbf24" opacity=".35"/><path d="M85 78L133.8 -31.6L155.5 -19.1Z" fill="#fbbf24" opacity=".18"/><path d="M85 78L182.1 7.5L194.6 29.2Z" fill="#fbbf24" opacity=".35"/></g><circle class="glint" cx="85" cy="70" r="38" fill="#fde68a" opacity=".5" filter="url(#rblur)"/><defs><filter id="rblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter></defs><g class="rbox"><rect x="45" y="78" width="80" height="58" rx="4" fill="#e0567a"/><rect x="45" y="78" width="80" height="58" rx="4" fill="none" stroke="#ffd0dc" stroke-width="2" opacity=".6"/><rect x="78" y="78" width="14" height="58" fill="#fde68a"/></g><g class="lid"><rect x="39" y="62" width="92" height="18" rx="4" fill="#f472b6"/><rect x="78" y="62" width="14" height="18" fill="#fde68a"/><path d="M85 62C70 40 50 46 60 58C64 62 76 62 85 62ZM85 62C100 40 120 46 110 58C106 62 94 62 85 62Z" fill="#fde68a" stroke="#f59e0b" stroke-width="2"/></g></svg></div><small>Reward unlocked</small><h2 id="rpt"></h2><p id="rpd" class="tip"></p><div class="row" style="justify-content:center"><button class="pri" id="rclose">Woohoo!</button></div></div></div>
 <div id="bpop" hidden role="dialog" aria-modal="true" aria-labelledby="bpt"><div class="bcard"><div id="bsvg"></div><small>Achievement unlocked</small><h2 id="bpt"></h2><p id="bpd" class="tip"></p><div class="row" style="justify-content:center"><button class="pri" id="bclose">Nice!</button><button id="bview">See my badges</button></div></div></div>
 <div id="pomo" hidden role="region" aria-label="Focus timer">
 <div class="full">
@@ -240,7 +273,7 @@ function clean(o){
   const tasks=Array.isArray(o.tasks)?o.tasks.filter(t=>t&&t.id&&ids.has(String(t.themeId))).map(t=>({id:String(t.id),themeId:String(t.themeId),title:String(t.title||'Untitled').slice(0,120),due:/^\d{4}-\d\d-\d\d$/.test(t.due)?t.due:'',notes:String(t.notes||'').slice(0,2000),steps:Array.isArray(t.steps)?t.steps.slice(0,30).map(s=>({t:String(s&&s.t||'').slice(0,120),d:!!(s&&s.d),r:String(s&&s.r||'').slice(0,80),m:Math.max(0,Math.min(240,Math.round(+(s&&s.m)||0)))})):[],reward:String(t.reward||'').slice(0,120),rewardMode:['small','big'].includes(t.rewardMode)?t.rewardMode:(t.reward?'big':(Array.isArray(t.steps)&&t.steps.some(z=>z&&z.r)?'small':'')),done:!!t.done,order:+t.order||0})):[];
   const EXT=new Set(['Pick a topic','Find 3 sources','Build the model','Lab safety quiz','Measure with a scale','Read chapters 1–3','Read chapters 4–6','Paragraph outline','First draft','Worksheet 4.1','Worksheet 4.2','Quiz review']);
   classes.forEach(c=>{if(c.ex!==undefined)return;const ids=new Set(themes.filter(t=>t.classId===c.id).map(t=>t.id)),ts=tasks.filter(t=>ids.has(t.themeId));c.ex=['Science','English','Math'].includes(c.name)&&ts.length>0&&ts.every(t=>EXT.has(t.title))});
-  return {name:String(o.name||'').slice(0,40),share:o.share&&/^[a-z0-9]{16}$/.test(o.share.code)?{code:o.share.code}:null,classes,themes,tasks,badges:Array.isArray(o.badges)?o.badges.filter(b=>b&&b.n>0&&b.n%3===0&&b.n<=3000).slice(0,1000).map(b=>({n:Math.round(b.n),at:/^\d{4}-\d\d-\d\d$/.test(b.at)?b.at:''})):[],holes:Array.isArray(o.holes)?o.holes.slice(0,12).filter(h=>h&&h.id&&h.name).map(h=>({id:String(h.id).slice(0,20),name:String(h.name).slice(0,40),where:String(h.where||'').slice(0,20),plan:String(h.plan||'').slice(0,200),reward:!!h.reward,pulls:Math.max(0,Math.min(9999,Math.round(+h.pulls)||0))})):[],set:{inOrder:!o.set||o.set.inOrder!==false,calm:!!(o.set&&o.set.calm),holesSkip:!!(o.set&&o.set.holesSkip),shareHoles:!!(o.set&&o.set.shareHoles),exMig:!!(o.set&&o.set.exMig),mtrack:o.set&&['rain','drive','data','focus','3am','lockin','shift','flow'].includes(o.set.mtrack)?o.set.mtrack:'rain',mvol:o.set&&o.set.mvol>=0&&o.set.mvol<=100?Math.round(o.set.mvol):40}};
+  return {name:String(o.name||'').slice(0,40),share:o.share&&/^[a-z0-9]{16}$/.test(o.share.code)?{code:o.share.code}:null,classes,themes,tasks,badges:Array.isArray(o.badges)?o.badges.filter(b=>b&&b.n>0&&b.n%3===0&&b.n<=3000).slice(0,1000).map(b=>({n:Math.round(b.n),at:/^\d{4}-\d\d-\d\d$/.test(b.at)?b.at:''})):[],myrw:Array.isArray(o.myrw)?o.myrw.slice(0,30).filter(x=>x&&x.id&&x.text).map(x=>({id:String(x.id).slice(0,20),text:String(x.text).slice(0,80),size:x.size==='big'?'big':'small',n:Math.max(1,Math.min(500,Math.round(+x.n)||1)),base:Math.max(0,Math.round(+x.base)||0),repeat:!!x.repeat,claimed:Math.max(0,Math.min(999,Math.round(+x.claimed)||0))})):[],holes:Array.isArray(o.holes)?o.holes.slice(0,12).filter(h=>h&&h.id&&h.name).map(h=>({id:String(h.id).slice(0,20),name:String(h.name).slice(0,40),where:String(h.where||'').slice(0,20),plan:String(h.plan||'').slice(0,200),reward:!!h.reward,pulls:Math.max(0,Math.min(9999,Math.round(+h.pulls)||0))})):[],set:{inOrder:!o.set||o.set.inOrder!==false,calm:!!(o.set&&o.set.calm),holesSkip:!!(o.set&&o.set.holesSkip),shareHoles:!!(o.set&&o.set.shareHoles),exMig:!!(o.set&&o.set.exMig),mtrack:o.set&&['rain','drive','data','focus','3am','lockin','shift','flow'].includes(o.set.mtrack)?o.set.mtrack:'rain',mvol:o.set&&o.set.mvol>=0&&o.set.mvol<=100?Math.round(o.set.mvol):40}};
 }
 try{const v=stripEx(clean(JSON.parse(localStorage.getItem(LS))));if(v)S=v}catch(e){}
 
@@ -407,7 +440,7 @@ function form(){
   const copts=S.classes.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===cid?' selected':'')+'>'+esc(c.name)+'</option>').join('');
   const sk=cid==='__new'?[]:named(cid);
   const exs=S.classes.filter(c=>c.ex);
-  return (exs.length?'<div class="holecard" style="border-color:var(--hud);background:#0a1530;box-shadow:inset 0 0 18px #4cc2ff18"><b>You\'re looking at an example tree</b><p class="tip" style="margin:4px 0 0">'+esc(exs.map(c=>c.name).join(', '))+' '+(exs.length===1?'is':'are')+' only there to show how ExecuTree works. The example isn\'t saved, so it\'s gone the next time you open the app.</p><div class="row"><button class="pri" data-a="clearex">Remove the example</button></div></div>':'')+holesPrompt()+(FAM.length?'<div class="famcard"><b>Family rewards</b>'+famList(false)+'</div>':'')+'<form id="f"><h2>'+(e?'Edit assignment':'Add an assignment')+'</h2>'+
+  return (exs.length?'<div class="holecard" style="border-color:var(--hud);background:#0a1530;box-shadow:inset 0 0 18px #4cc2ff18"><b>You\'re looking at an example tree</b><p class="tip" style="margin:4px 0 0">'+esc(exs.map(c=>c.name).join(', '))+' '+(exs.length===1?'is':'are')+' only there to show how ExecuTree works. The example isn\'t saved, so it\'s gone the next time you open the app.</p><div class="row"><button class="pri" data-a="clearex">Remove the example</button></div></div>':'')+holesPrompt()+(mode==='parent'?'':rewardsCard())+'<form id="f"><h2>'+(e?'Edit assignment':'Add an assignment')+'</h2>'+
   '<label>What do you need to do?<input name="title" required maxlength="120" value="'+esc(e?e.title:'')+'" placeholder="e.g. Read chapter 4"></label>'+
   '<label>Class<select name="cls">'+copts+'<option value="__new"'+(cid==='__new'?' selected':'')+'>+ New class…</option></select></label>'+
   '<label class="newc"'+(cid==='__new'?'':' hidden')+'>New class name<input name="newcls" maxlength="40" placeholder="e.g. Math"></label>'+
@@ -643,7 +676,9 @@ async function makePDF(){
     y+=6;
   });
   const section=t=>{need(40);y+=6;doc.setDrawColor('#d1d5db');doc.setLineWidth(.8);doc.line(M,y-12,pw-M,y-12);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor('#111827');doc.text(t,M,y+4);y+=24};
-  if(FAM.length){section('Family rewards');FAM.forEach(it=>{const f=famInfo(it),l=doc.splitTextToSize(T(it.text)+(it.from?' (from '+T(it.from)+')':''),pw-2*M-40);need(l.length*14+18);box(M+8,y,11,f.times>0);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor('#111827');doc.text(l,M+26,y);y+=l.length*14;doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor('#374151');doc.text(T(f.txt),M+26,y);y+=18})}
+  if(FAM.length||(S.myrw||[]).length)section('Rewards');
+  (S.myrw||[]).forEach(it=>{const f=myInfo(it),l=doc.splitTextToSize(T(it.text)+' ('+(it.size==='big'?'big':'small')+' reward)',pw-2*M-40);need(l.length*14+18);box(M+8,y,11,f.times>(it.claimed||0));doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor('#111827');doc.text(l,M+26,y);y+=l.length*14;doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor('#374151');doc.text(T(f.txt),M+26,y);y+=18});
+  if(FAM.length){FAM.forEach(it=>{const f=famInfo(it),l=doc.splitTextToSize(T(it.text)+(it.from?' (from '+T(it.from)+')':''),pw-2*M-40);need(l.length*14+18);box(M+8,y,11,f.times>0);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor('#111827');doc.text(l,M+26,y);y+=l.length*14;doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor('#374151');doc.text(T(f.txt),M+26,y);y+=18})}
   if((S.badges||[]).length){section('Badges earned');const names=S.badges.map(b=>badgeInfo(b.n).name+' ('+b.n+')');doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor('#111827');const l=doc.splitTextToSize(names.join('  \u00b7  '),pw-2*M-10);need(l.length*14);doc.text(l,M+8,y);y+=l.length*14+6}
   if(mode==='student'&&(S.holes||[]).length){section('My Attentional Black Holes');S.holes.forEach(h=>{need(30);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor('#4c1d95');doc.text(T(h.name)+(h.reward?'  (also a reward)':''),M+8,y);y+=14;if(h.plan){const l=doc.splitTextToSize('My plan: '+T(h.plan),pw-2*M-30);need(l.length*12);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor('#1f2937');doc.text(l,M+20,y);y+=l.length*12}y+=8})}
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);const w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight();doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor('#6b7280');doc.text('ExecuTree  ·  page '+i+' of '+n,w/2,h-20,{align:'center'})}
@@ -750,7 +785,7 @@ function badgeSVG(b,sz,locked){const c=locked?'#3a4a6b':b.c;return '<svg viewBox
 const MAXB=BADGES.length*3;
 function awardBadges(){S.badges=(S.badges||[]).filter(b=>b.n<=MAXB);const exs=new Set(S.themes.filter(t=>{const c=klass(t.classId);return c&&c.ex}).map(t=>t.id)),done=S.tasks.filter(t=>t.done&&!exs.has(t.themeId)).length,have=new Set(S.badges.map(b=>b.n)),nw=[];for(let n=3;n<=Math.min(done,MAXB);n+=3)if(!have.has(n)){S.badges.push({n,at:new Date().toISOString().slice(0,10)});nw.push(n)}S.badges.sort((a,b)=>a.n-b.n);return nw}
 function showBadge(nw){const b=badgeInfo(nw[nw.length-1]);$('#bsvg').innerHTML=badgeSVG(b,132,false);$('#bpt').textContent=b.name;$('#bpd').textContent='You finished '+b.n+' assignments'+(nw.length>1?' and unlocked '+nw.length+' badges at once':'')+'. You\'re now level '+(b.n/3+1)+'!';$('#bpop').hidden=false;$('#bclose').focus()}
-function hideBadge(){$('#bpop').hidden=true}
+function hideBadge(){$('#bpop').hidden=true;if(RQ&&RQ.length&&$('#rpop').hidden)openReward()}
 function badgesPanel(){
   const pbtn=(S.badges||[]).length?'<button class="pri" id="printbadges" data-a="printbadges" style="width:100%;margin:4px 0 14px">Print Out My Badges to Put on the Kitchen Fridge</button>':'';
   const list=(S.badges||[]).slice().sort((a,b)=>a.n-b.n),done=S.tasks.filter(t=>t.done).length,next=(Math.floor(done/3)+1)*3,have=new Set(list.map(b=>b.n));let nx=next;while(have.has(nx))nx+=3;
@@ -940,7 +975,7 @@ function act(a){
     if(a==='aistop'){aiCtl&&aiCtl.abort();ai.st='idle';renderPanel();return}
     if(a==='aiclear'){ai={id:null,st:'idle',chunks:[],tip:'',err:'',file:null};renderPanel();return}
     if(a==='aiadd'){const add=ai.chunks.filter(c=>c.on);add.forEach(c=>t.steps.push({t:c.step,d:false,r:'',m:c.minutes}));t.steps=t.steps.slice(0,30);ai={id:null,st:'idle',chunks:[],tip:'',err:'',file:null};save();render();toast(add.length+' chunk'+(add.length===1?'':'s')+' added.'+(t.rewardMode==='small'?' Give each one a small reward!':''));return}
-    if(a==='toggle'){const fb=famEarned();t.done=!t.done;const nb=t.done?awardBadges():[];save();render();if(t.done){celebrate(t);if(nb.length)showBadge(nb);const fk=[...famEarned()].find(k=>!fb.has(k)),fn=fk&&FAM.find(it=>it.id===fk.split('#')[0]);if(fn){toast('Family reward unlocked: '+fn.text+(fn.from?' (from '+fn.from+')':'')+'!');return}const l=tasksOf(t.themeId),d=l.filter(x=>x.done).length,n=theme(t.themeId).general?klass(theme(t.themeId).classId).name:theme(t.themeId).name,kc=klass(theme(t.themeId).classId),ct=classTasks(kc.id);toast(t.rewardMode==='big'&&t.reward?'Assignment done! You earned: '+t.reward:ct.every(x=>x.done)?'You finished all of '+kc.name+'!':d===l.length&&!theme(t.themeId).general?'You finished the whole '+n+' skill!':'Nice work! '+n+': '+d+' of '+l.length+' done.')}}
+    if(a==='toggle'){const fb=allEarned();t.done=!t.done;const nb=t.done?awardBadges():[];save();render();if(t.done){celebrate(t);if(nb.length)showBadge(nb);const nk=[...allEarned()].filter(k=>!fb.has(k)).map(rewardFromKey).filter(Boolean);if(nk.length){showRewards(nk);toast('Reward unlocked: '+nk[0].text+'!');return}const l=tasksOf(t.themeId),d=l.filter(x=>x.done).length,n=theme(t.themeId).general?klass(theme(t.themeId).classId).name:theme(t.themeId).name,kc=klass(theme(t.themeId).classId),ct=classTasks(kc.id);toast(t.rewardMode==='big'&&t.reward?'Assignment done! You earned: '+t.reward:ct.every(x=>x.done)?'You finished all of '+kc.name+'!':d===l.length&&!theme(t.themeId).general?'You finished the whole '+n+' skill!':'Nice work! '+n+': '+d+' of '+l.length+' done.')}}
     if(a==='edit'){editing=t.id;sel=null;render();$('#f [name=title]').focus()}
     if(a==='up'||a==='down'){const l=tasksOf(t.themeId),i=l.indexOf(t),j=a==='up'?i-1:i+1;if(l[j]){l.splice(i,1);l.splice(j,0,t);l.forEach((x,n)=>x.order=n);save();render()}}
     if(a==='del'){snapshot();S.tasks=S.tasks.filter(x=>x!==t);reindex(t.themeId);sel=null;save();render();toast('Deleted “'+t.title+'”',true)}
@@ -968,6 +1003,7 @@ function example(){
 
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(b){act(b.dataset.a);return}
+  const rwb=e.target.closest('[data-rw]');if(rwb){rwAct(rwb.dataset.rw);return}
   const pk=e.target.closest('[data-pick]');if(pk){rewPick=pk.dataset.pick;renderPanel();const b=document.querySelector('[data-pick="'+rewPick+'"]');b&&b.focus();return}
   const rw=e.target.closest('[data-rew]');if(rw){rewEdit=+rw.dataset.rew;renderPanel();const i=$('#rf input');i&&i.focus();return}
   const fg=e.target.closest('[data-fam-give]');if(fg&&mode==='parent'){const it=FAM.find(x=>x.id===fg.dataset.famGive);if(it){it.given=Math.min(famInfo(it).times,(it.given||0)+1);renderPanel();famWrite()}return}
@@ -1127,6 +1163,62 @@ var WIDE=false;try{WIDE=localStorage.getItem('executree-wide')==='1'}catch(e){}
 function applyWide(){const on=WIDE&&!sel&&mode!=='parent';document.body.classList.toggle('widev',on);const b=$('#wideb');if(b){b.textContent=WIDE?'⇤ Show side panel':'Hide side panel ⇥';b.setAttribute('aria-pressed',WIDE)}}
 $('#wideb').addEventListener('click',()=>{WIDE=!WIDE;try{localStorage.setItem('executree-wide',WIDE?'1':'0')}catch(e){}if(WIDE)sel=null;applyWide();renderPanel()});
 applyWide();
+
+/* ---------- rewards (student's own + family) ---------- */
+var RWD,rwOpen=null,RQ;
+function rwInit(){if(!RWD)RWD={text:'',size:'small',n:3,repeat:false};if(!RQ)RQ=[];if(rwOpen===undefined)rwOpen=null}
+function doneReal(){const exs=new Set(S.themes.filter(t=>{const c=klass(t.classId);return c&&c.ex}).map(t=>t.id));return S.tasks.filter(t=>t.done&&!exs.has(t.themeId)).length}
+function myInfo(it){const p=Math.max(0,doneReal()-(it.base||0));if(it.repeat){const times=Math.floor(p/it.n),into=p%it.n;return {times,pct:into/it.n*100,txt:'Every '+it.n+' assignment'+(it.n>1?'s':'')+' · '+into+'/'+it.n+' toward the next'+(times?' · earned '+times+'×':'')}}const times=p>=it.n?1:0;return {times,pct:Math.min(100,p/it.n*100),txt:'After '+it.n+' more assignment'+(it.n>1?'s':'')+' · '+Math.min(p,it.n)+'/'+it.n}}
+function allEarned(){const k=new Set();famEarned().forEach(x=>k.add('f:'+x));(S.myrw||[]).forEach(it=>{const t=myInfo(it).times;for(let i=1;i<=t;i++)k.add('m:'+it.id+'#'+i)});return k}
+function rewardFromKey(k){const src=k.slice(0,1),id=k.slice(2).split('#')[0];if(src==='f'){const it=FAM.find(x=>x.id===id);return it?{text:it.text,from:it.from,fam:true,n:it.n}:null}const it=(S.myrw||[]).find(x=>x.id===id);return it?{text:it.text,size:it.size,fam:false,n:it.n}:null}
+function rewardsCard(){
+  rwInit();
+  const mine=S.myrw||[],open=rwOpen==null?true:rwOpen,cnt=mine.length+FAM.length;
+  const ready=mine.reduce((a,it)=>a+Math.max(0,myInfo(it).times-(it.claimed||0)),0);
+  const ml=mine.length?'<ul class="fam myrw">'+mine.map(it=>{const f=myInfo(it),rd=Math.max(0,f.times-(it.claimed||0));return '<li><div><b>'+esc(it.text)+'</b><span class="szt'+(it.size==='big'?' big':'')+'">'+(it.size==='big'?'Big':'Small')+'</span>'+(it.repeat?' <span class="opt">· repeats</span>':'')+'</div><div class="tip">'+esc(f.txt)+(rd?' · <b style="color:#fde68a">Earned!</b>':'')+'</div><div class="bar" aria-hidden="true"><i style="width:'+f.pct.toFixed(0)+'%"></i></div><div class="row">'+(rd?'<button type="button" class="pri" data-rw="got:'+esc(it.id)+'">I got it ✓</button>':'')+'<button type="button" data-rw="del:'+esc(it.id)+'" aria-label="Remove reward: '+esc(it.text)+'">Remove</button></div></li>'}).join('')+'</ul>':'';
+  const ns=RWD.size==='big'?[5,10,15,20]:[1,2,3,5];
+  return '<details class="rwcard"'+(open?' open':'')+'><summary>🎁 Rewards'+(cnt?' <span class="opt">('+cnt+')</span>':'')+(ready?' <span class="szt big">'+ready+' ready</span>':'')+'</summary>'+
+    (FAM.length?'<h4>From your family</h4>'+famList(false):'<p class="tip" style="margin:4px 0 0">Rewards your family adds show up here too.</p>')+
+    (mine.length?'<h4>Your rewards</h4>'+ml:'')+
+    '<div class="rwadd"><b>Write in a reward</b><input id="rwtext" maxlength="80" placeholder="e.g. 20 minutes of Minecraft" value="'+esc(RWD.text)+'" aria-label="Reward">'+
+    '<div class="chips" role="group" aria-label="Reward size"><button type="button" data-rw="size:small" aria-pressed="'+(RWD.size==='small')+'">Small reward</button><button type="button" data-rw="size:big" aria-pressed="'+(RWD.size==='big')+'">Big reward</button></div>'+
+    '<div class="tip">Earn it after this many more assignments:</div><div class="chips" role="group" aria-label="Assignments needed">'+ns.map(n=>'<button type="button" data-rw="n:'+n+'" aria-pressed="'+(RWD.n===n)+'">'+n+'</button>').join('')+'</div>'+
+    '<div class="chips" role="group" aria-label="How often"><button type="button" data-rw="rep:0" aria-pressed="'+(!RWD.repeat)+'">Just once</button><button type="button" data-rw="rep:1" aria-pressed="'+RWD.repeat+'">Every time</button></div>'+
+    '<button type="button" class="pri" data-rw="add" style="width:100%">Add reward</button></div></details>';
+}
+function rwAct(v){
+  rwInit();
+  if(mode==='parent')return;const i=v.indexOf(':'),k=i<0?v:v.slice(0,i),x=i<0?'':v.slice(i+1);
+  if(k==='size'){RWD.size=x==='big'?'big':'small';RWD.n=RWD.size==='big'?10:3;renderPanel();return}
+  if(k==='n'){RWD.n=+x||3;renderPanel();return}
+  if(k==='rep'){RWD.repeat=x==='1';renderPanel();return}
+  if(k==='add'){const tx=(($('#rwtext')||{}).value||RWD.text).trim();if(!tx){toast('Write the reward first, like “20 minutes of Minecraft”.');const el=$('#rwtext');el&&el.focus();return}
+    S.myrw=S.myrw||[];if(S.myrw.length>=30){toast('That\'s a lot of rewards! Remove one first.');return}
+    S.myrw.push({id:genCode().slice(0,10),text:tx.slice(0,80),size:RWD.size,n:RWD.n,base:doneReal(),repeat:RWD.repeat,claimed:0});
+    RWD.text='';save();renderPanel();toast('Reward added: '+tx+' after '+RWD.n+' more assignment'+(RWD.n>1?'s':'')+'.');return}
+  if(k==='got'){const it=(S.myrw||[]).find(r=>r.id===x);if(!it)return;it.claimed=(it.claimed||0)+1;if(!it.repeat&&it.claimed>=1){S.myrw=S.myrw.filter(r=>r!==it);toast('Enjoy it! You earned '+it.text+'.')}else toast('Enjoy it!');save();renderPanel();return}
+  if(k==='del'){const it=(S.myrw||[]).find(r=>r.id===x);if(!it)return;snapshot();S.myrw=S.myrw.filter(r=>r!==it);save();renderPanel();toast('Removed: '+it.text,true);return}
+}
+function showRewards(list){rwInit();if(!list.length)return;RQ.push(...list);if($('#bpop').hidden&&$('#rpop').hidden)openReward()}
+function openReward(){
+  rwInit();
+  const r=RQ.shift();if(!r)return;
+  $('#rpt').textContent=r.text;
+  $('#rpd').textContent=(r.fam?(r.from?'From '+r.from+' for finishing '+r.n+' assignment'+(r.n>1?'s':'')+'. Show this to '+r.from+' to collect it!':'From your family for finishing '+r.n+' assignment'+(r.n>1?'s':'')+'. Go collect it!'):'Your own '+(r.size==='big'?'big':'small')+' reward for finishing '+r.n+' assignment'+(r.n>1?'s':'')+'. You earned it, go enjoy it!')+(RQ.length?' ('+RQ.length+' more reward'+(RQ.length>1?'s':'')+' waiting)':'');
+  $('#rclose').textContent=RQ.length?'Next reward':'Woohoo!';
+  const cf=$('#rconf'),C=['#fbbf24','#f472b6','#38bdf8','#4ade80','#a78bfa','#fb923c'];let h='';
+  if(!S.set.calm)for(let i=0;i<34;i++)h+='<i style="left:'+(Math.random()*100).toFixed(1)+'%;background:'+C[i%C.length]+';animation-delay:'+(Math.random()*.9).toFixed(2)+'s;animation-duration:'+(2+Math.random()*1.4).toFixed(2)+'s;width:'+(6+Math.random()*5|0)+'px"></i>';
+  cf.innerHTML=h;const p=$('#rpop');p.hidden=false;
+  const c=p.querySelector('.rcard');c.style.animation='none';void c.offsetWidth;c.style.animation='';
+  p.querySelectorAll('.lid,.rbox').forEach(g=>{g.style.animation='none';void g.getBoundingClientRect();g.style.animation=''});
+  if(!S.set.calm&&typeof pomoChime==='function')pomoChime();
+  $('#rclose').focus();
+}
+function closeReward(){rwInit();if(RQ.length){openReward();return}$('#rpop').hidden=true;$('#rconf').innerHTML=''}
+$('#rclose').addEventListener('click',closeReward);$('#rpop').addEventListener('keydown',e=>{if(e.key==='Escape')closeReward()});$('#rpop').addEventListener('click',e=>{if(e.target.id==='rpop')closeReward()});
+document.addEventListener('input',e=>{if(e.target.id==='rwtext')RWD.text=e.target.value});
+document.addEventListener('keydown',e=>{if(e.target.id==='rwtext'&&e.key==='Enter'){e.preventDefault();rwAct('add')}});
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('rwcard'))rwOpen=e.target.open},true);
 
 }
 </script>
